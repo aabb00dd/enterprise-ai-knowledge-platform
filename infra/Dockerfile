@@ -9,7 +9,7 @@ RUN npm run build
 
 FROM ghcr.io/astral-sh/uv:0.13.9 AS uv
 
-FROM python:3.12-slim-bookworm AS application
+FROM python:3.15-slim-bookworm AS application
 COPY --from=uv /uv /usr/local/bin/uv
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONPATH="/app/backend:/app" \
