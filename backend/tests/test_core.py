@@ -5,9 +5,9 @@ import pymupdf
 import pytest
 from app.agent import CalculationInput, calculate
 from app.answering import Evidence, conflict_for, format_answer, select_evidence
+from app.pdf import UnsafeDocument, validate_pdf
 from app.retrieval import Hit, reciprocal_rank_fusion, tokenize
 from app.schemas import ChatInput, EquipmentInput
-from app.storage import UnsafeDocument, validate_pdf
 from app.worker import chunk_text
 from pydantic import ValidationError
 

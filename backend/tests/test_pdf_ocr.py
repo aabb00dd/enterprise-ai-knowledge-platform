@@ -4,7 +4,7 @@ import sys
 
 import pymupdf
 import pytest
-from app import storage
+from app import pdf as storage
 
 
 @pytest.mark.skipif(shutil.which("tesseract") is None, reason="system Tesseract is required")
@@ -62,3 +62,31 @@ def test_docling_layout_and_tesseract_remap_mixed_pdf_pages(make_scanned_pdf, mo
     assert "fjärde vecka" in pages[3].casefold() and "Native appendix" in pages[4]
     assert storage._docling_converter().initialized_pipelines
     assert "PIL.ImageMath" not in sys.modules
+
+
+def test_isolated_native_parser_extracts_ruled_tables_and_headings():
+    from app.pdf_process import parse_pdf
+
+    with pymupdf.open() as document:
+        page = document.new_page(width=400, height=260)
+        page.insert_text((25, 30), "Scheduled maintenance", fontsize=18)
+        page.insert_text((25, 55), "Follow the intervals in the maintenance table.", fontsize=10)
+        for x in (25, 145, 265):
+            page.draw_line((x, 80), (x, 150))
+        for y in (80, 105, 130, 150):
+            page.draw_line((25, y), (265, y))
+        for y, part, interval in (
+            (98, "Part", "Interval"),
+            (123, "Intake filter", "63 days"),
+            (146, "Drive belt", "1000 h"),
+        ):
+            page.insert_text((30, y), part, fontsize=9)
+            page.insert_text((150, y), interval, fontsize=9)
+        data = document.tobytes()
+    [(number, text)] = parse_pdf(data)
+    assert number == 1
+    assert "## Scheduled maintenance" in text
+    assert "| Intake filter | 63 days |" in text
+    assert text.count("Intake filter") == 1
+    with pytest.raises(storage.UnsafeDocument, match="A PDF file is required"):
+        parse_pdf(b"not a PDF")
