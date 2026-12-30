@@ -14,7 +14,7 @@ dependencies = [
   "mcp>=1.25,<2",
   "psycopg[binary]>=3.2,<4",
   "pydantic-settings>=2.10,<3",
-  "pymupdf>=1.26.7,<2",
+  "pymupdf>=2.3,<3",
   "python-multipart>=0.0.22,<1",
   "qdrant-client>=1.16,<1.17",
   "rank-bm25==0.2.2",
