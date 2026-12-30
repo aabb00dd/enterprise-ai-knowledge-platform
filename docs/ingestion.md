@@ -26,7 +26,7 @@ docker compose up -d --force-recreate worker
 
 The parser invokes the CPU Docling layout converter on selectable-text pages and routes scanned pages through Tesseract. It maps Docling page positions back to physical source pages. Scanned pages provide OCR text and physical citations. Visual-language interpretation and general scanned table reconstruction remain outside the verified scope.
 
-A real four-page PDF smoke test checked two native pages around English and Swedish image-only scans and exercised both engines. It used the cached CPU Docling models and measured 40.6 seconds in the verification environment. [Recorded mixed-page smoke evidence](evidence/docling-ocr-smoke.json)
+A four-page PDF smoke test ran the offline, seccomp-filtered CPU Docling parser on two native pages around English and Swedish image-only scans. All physical page mappings survived and the run took 34.4 seconds. The parser reached about 1.18 GiB of peak child RSS. [Isolated parser evidence](evidence/docling-isolated-smoke.json) · [Earlier direct mixed-page run](evidence/docling-ocr-smoke.json)
 
 The live API regression passed against a running Fieldwork stack in 30.60 seconds. It uploaded a PDF with English and Swedish scan pages, waited for indexing, checked the authenticated source pages, retrieved a cited answer for physical page 2 and deleted the document. To reproduce it, start Compose in demo mode and run the regression.
 

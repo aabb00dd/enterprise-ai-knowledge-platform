@@ -1,0 +1,11 @@
+{
+  "strategy": "bm25",
+  "requests": 96,
+  "concurrency": 8,
+  "workspaces": 2,
+  "scoped_results": 96,
+  "nonempty_results": 64,
+  "requests_per_second": 11.156,
+  "mean_ms": 697.184,
+  "p95_ms": 1399.906
+}

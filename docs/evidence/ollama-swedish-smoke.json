@@ -1,0 +1,25 @@
+[
+  {
+    "provider": "ollama",
+    "language": "sv",
+    "question": "Vad är standardintervallet för filterkontroll på M-204?",
+    "answer": "standardintervallet för filterkontroll på M-204 är 45 dagar. [1]",
+    "answer_mode": "generative",
+    "generation_status": "generated",
+    "usage": {
+      "input_tokens": 84,
+      "output_tokens": 21,
+      "total_tokens": 105,
+      "cost_usd": 0.0
+    },
+    "latency_ms": 37834.193,
+    "citations": [
+      {
+        "title": "Conveyor Transfer Module Service Manual",
+        "version": "2.0",
+        "page": 3,
+        "excerpt": "Standardintervallet för filterkontroll på M-204 är 45 dagar."
+      }
+    ]
+  }
+]

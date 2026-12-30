@@ -145,7 +145,7 @@ The eight-question matched subset produced 48 explicit generation requests. Twel
 
 ![Measured correctness, P95 latency, and model usage in the paired stress run](screenshots/stress-answer-modes.png)
 
-The local Qwen2.5 0.5B judge returned **0.50 RAGAS Faithfulness in both modes** on one matched question. The generated sample took 137.6 seconds and 266 judge tokens. The extractive sample took 204.7 seconds and 291 judge tokens. In a manual spot check both answers named the holding area in the cited passage. The limited judge result is a single-pair observation. The first legacy case reached its deadline and remains recorded separately. Broad semantic faithfulness and answer relevancy still need a larger calibrated judge sample. [Generative judge result](../evaluation/results/ragas-generative-sample.json) · [Extractive judge result](../evaluation/results/ragas-extractive-sample.json) · [Selected answer and evidence](../evaluation/results/ragas-generative-input.jsonl) · [Timed-out attempt](evidence/ragas-initial-timeout.json)
+The local Qwen2.5 0.5B judge returned **0.50 RAGAS Faithfulness in both modes** on one matched question. The generated sample took 137.6 seconds and 266 judge tokens. The extractive sample took 204.7 seconds and 291 judge tokens. In a manual spot check both answers named the holding area in the cited passage. The limited judge result is a single-pair observation. The first legacy case reached its deadline. The two remaining unique generated answer and context pairs were attempted, and the same judge returned invalid structured verdicts for both. Those cases have no scores. Broad semantic faithfulness and answer relevancy still need a larger calibrated judge sample. [Generative judge result](../evaluation/results/ragas-generative-sample.json) · [Extractive judge result](../evaluation/results/ragas-extractive-sample.json) · [Selected answer and evidence](../evaluation/results/ragas-generative-input.jsonl) · [Timed-out attempt](evidence/ragas-initial-timeout.json) · [Additional judge attempts](../evaluation/results/ragas-additional-generated.json)
 
 
 On the 12 matched executions in which both modes answered an answerable question, mean question-to-answer cosine similarity was 0.607 for extractive and 0.374 for generation requests. Mean reference-to-answer cosine was 0.555 and 0.696 respectively. This small-sample relevancy proxy uses the pinned multilingual retriever embeddings. It may reward repeated question wording and does not establish semantic entailment. [Similarity method and measured cases](../evaluation/results/stress-relevancy.json)
@@ -156,6 +156,8 @@ PYTHONPATH=backend uv run --no-sync python -m evaluation.relevancy \
   --generative evaluation/results/stress-generative-sample.json \
   --output evaluation/results/stress-relevancy.json
 ```
+
+A two-source development smoke was reviewed separately from the held-out benchmark. It cited the correct supplier part and interval but lost one operating qualifier. The added qualifier check rejects the missing-condition response. The unmodified 12 generated stress outputs all passed validator replay. The recorded benchmark scores are preserved. [Development answer](evidence/ollama-multisource-smoke.json) · [Qualifier checks](evidence/operating-condition-guard.json)
 
 ### Public industrial manual excerpts
 

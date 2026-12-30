@@ -1,0 +1,53 @@
+{
+  "metric": "RAGAS Faithfulness on cited excerpts",
+  "judge_profile": "compact-ollama-v1",
+  "model": "qwen2.5:0.5b",
+  "cases_sha256": "a0ec8e9c3e98da2ead836899de90b11ce51f5d75c30c4103ce2d3f32d2ebcc9f",
+  "answer_mode_filter": null,
+  "completed": true,
+  "case_timeout_s": 270,
+  "run_timeout_s": 525,
+  "limit_per_strategy": null,
+  "strategies": [
+    {
+      "strategy": "bm25",
+      "eligible": 1,
+      "by_case": [
+        {
+          "id": "stress-heldout-03",
+          "answer_mode": "generative",
+          "score": null,
+          "status": "invalid_output",
+          "elapsed_ms": 123534.957,
+          "input_tokens": 221,
+          "output_tokens": 41,
+          "total_tokens": 262
+        }
+      ],
+      "attempted": 1,
+      "scored": 0,
+      "mean_faithfulness": null,
+      "reused_identical_scores": 0
+    },
+    {
+      "strategy": "dense",
+      "eligible": 1,
+      "by_case": [
+        {
+          "id": "stress-heldout-03",
+          "answer_mode": "generative",
+          "score": null,
+          "status": "invalid_output",
+          "elapsed_ms": 107851.395,
+          "input_tokens": 221,
+          "output_tokens": 41,
+          "total_tokens": 262
+        }
+      ],
+      "attempted": 1,
+      "scored": 0,
+      "mean_faithfulness": null,
+      "reused_identical_scores": 0
+    }
+  ]
+}
