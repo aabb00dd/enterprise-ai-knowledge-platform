@@ -71,7 +71,7 @@ x-backend-dependencies: &backend-dependencies
 
 services:
   postgres:
-    image: postgres:17.7-alpine
+    image: postgres:19.0-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-knowledge}
