@@ -70,7 +70,7 @@ services:
       retries: 20
 
   langfuse-redis:
-    image: redis:8.4-alpine
+    image: redis:8.12-alpine
     profiles: [observability]
     restart: unless-stopped
     command: ["sh", "-ec", "exec redis-server --appendonly yes --maxmemory-policy noeviction --requirepass \"$$REDIS_PASSWORD\""]
