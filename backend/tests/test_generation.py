@@ -21,6 +21,18 @@ def test_synthesis_checks_quantities_identifiers_and_format():
     assert not generation.grounded("Never replace the oil.", question, (CANDIDATE,))
 
 
+def test_synthesis_preserves_operating_conditions_in_text_or_question():
+    manual = "The filter inspection interval during staffed production is 38 days."
+    question = "How often should filters be inspected?"
+    assert not generation.grounded("Inspect the filters every 38 days.", question, (manual,))
+    assert generation.grounded(
+        "During staffed production, inspect the filters every 38 days.", question, (manual,)
+    )
+    assert generation.grounded("Inspect every 38 days.", "How often during staffed production?", (manual,))
+    tag = "Use the inspection mode only when the cabinet is isolated."
+    assert not generation.grounded("Use inspection mode.", "When can I use inspection mode?", (tag,))
+
+
 def test_generation_labels_live_cache_and_timeout_per_tenant(monkeypatch):
     cfg = SimpleNamespace(
         generation_mode="ollama",

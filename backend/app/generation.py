@@ -24,6 +24,12 @@ logger = logging.getLogger(__name__)
 GenerationStatus = Literal["generated", "not_needed", "unavailable", "rejected"]
 NUMBERS = re.compile(r"\b\d+(?:[.,-]\d+)*\b")
 NEGATION = re.compile(r"\b(?:not|never|no|cannot|mustn't|inte|aldrig|ingen|utan)\b", re.I)
+CONDITIONAL_CLAUSE = re.compile(
+    r"\b(?:only (?:when|if|during|for)|during|unless|except when|provided that|while|"
+    r"endast (?:när|vid|under)|så länge som|under|förutom när)\s+([^.!?;,\n]{2,100})",
+    re.IGNORECASE,
+)
+MAIN_ASSERTION = re.compile(r"\b(?:is|are|equals|är)\s+\d", re.IGNORECASE)
 _cache: OrderedDict[tuple, tuple[float, str | None]] = OrderedDict()
 _cache_lock = Lock()
 
@@ -177,8 +183,16 @@ def grounded(text: object, question: str, excerpts: tuple[str, ...]) -> bool:
     if bool(NEGATION.search(text)) != bool(NEGATION.search(evidence)):
         return False
     generated = terms(text)
+    asked = terms(question)
+    stated_numbers = set(NUMBERS.findall(f"{question} {text}"))
+    for excerpt in excerpts:
+        for match in CONDITIONAL_CLAUSE.finditer(excerpt):
+            qualifier = MAIN_ASSERTION.split(match[1], maxsplit=1)[0]
+            qualifier_terms = terms(qualifier)
+            if not qualifier_terms <= (generated | asked) or set(NUMBERS.findall(qualifier)) - stated_numbers:
+                return False
     supported = terms(evidence)
-    if len(generated - supported - terms(question)) > max(2, len(generated) // 4):
+    if len(generated - supported - asked) > max(2, len(generated) // 4):
         return False
     return all(generated & terms(excerpt) or output_quantities & quantities(excerpt) for excerpt in excerpts)
 
