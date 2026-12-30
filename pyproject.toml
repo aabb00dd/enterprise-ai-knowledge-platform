@@ -20,7 +20,7 @@ dependencies = [
   "rank-bm25==0.2.2",
   "redis>=5,<7",
   "sentence-transformers>=5.2,<6",
-  "sqlalchemy>=2.0.43,<2.1",
+  "sqlalchemy>=2.1.10,<2.2",
   "torch>=2.6,<3",
   "transformers>=5.25,<6",
   "uvicorn>=0.35,<1",
