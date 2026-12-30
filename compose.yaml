@@ -88,7 +88,7 @@ services:
       retries: 25
 
   redis:
-    image: redis:8.4-alpine
+    image: redis:8.12-alpine
     restart: unless-stopped
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Run scripts/configure-local.sh first}
