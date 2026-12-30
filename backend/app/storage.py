@@ -17,7 +17,8 @@ from qdrant_client import QdrantClient, models
 from .config import settings
 
 cfg = settings()
-VECTOR_COLLECTION = "industrial_pages"
+LEGACY_VECTOR_COLLECTION = "industrial_pages"
+VECTOR_COLLECTION = "industrial_pages_v2"
 VECTOR_SIZE = 384
 PAGE_TEXT_LIMIT = 40_000
 OCR_PAGE_TIMEOUT_SECONDS = 15
@@ -64,13 +65,18 @@ def ensure_collection() -> None:
         try:
             client.create_collection(
                 VECTOR_COLLECTION,
-                vectors_config=models.VectorParams(size=VECTOR_SIZE, distance=models.Distance.COSINE),
+                vectors_config={
+                    "dense": models.VectorParams(size=VECTOR_SIZE, distance=models.Distance.COSINE)
+                },
+                sparse_vectors_config={"lexical": models.SparseVectorParams()},
             )
         except Exception:
             if not client.collection_exists(VECTOR_COLLECTION):
                 raise
-    for field in ("tenant", "index_id", "document_id"):
-        client.create_payload_index(VECTOR_COLLECTION, field, models.PayloadSchemaType.KEYWORD, wait=True)
+    indexed = client.get_collection(VECTOR_COLLECTION).payload_schema
+    for field in ("tenant", "index_id", "document_id", "visibility", "equipment_code"):
+        if field not in indexed:
+            client.create_payload_index(VECTOR_COLLECTION, field, models.PayloadSchemaType.KEYWORD, wait=True)
 
 
 @contextmanager
@@ -274,18 +280,15 @@ def delete_vectors(tenant: str, *, document_id: str | None = None, index_id: str
     if (document_id is None) == (index_id is None):
         raise ValueError("Select exactly one document or index generation")
     client = vectors()
-    if not client.collection_exists(VECTOR_COLLECTION):
-        return
     other = ("document_id", document_id) if document_id is not None else ("index_id", index_id)
-    client.delete(
-        VECTOR_COLLECTION,
-        points_selector=models.FilterSelector(
-            filter=models.Filter(
-                must=[
-                    models.FieldCondition(key="tenant", match=models.MatchValue(value=tenant)),
-                    models.FieldCondition(key=other[0], match=models.MatchValue(value=other[1])),
-                ]
-            )
-        ),
-        wait=True,
+    selector = models.FilterSelector(
+        filter=models.Filter(
+            must=[
+                models.FieldCondition(key="tenant", match=models.MatchValue(value=tenant)),
+                models.FieldCondition(key=other[0], match=models.MatchValue(value=other[1])),
+            ]
+        )
     )
+    for collection in (VECTOR_COLLECTION, LEGACY_VECTOR_COLLECTION):
+        if client.collection_exists(collection):
+            client.delete(collection, points_selector=selector, wait=True)

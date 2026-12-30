@@ -167,9 +167,11 @@ services:
 
   migrate:
     <<: *backend
-    command: ["alembic", "upgrade", "head"]
+    command: ["sh", "-ec", "alembic upgrade head && python -m app.migrate_vectors"]
     depends_on:
       postgres:
+        condition: service_healthy
+      qdrant:
         condition: service_healthy
 
   api:

@@ -4,10 +4,9 @@ from collections import defaultdict
 from dataclasses import dataclass
 from functools import lru_cache
 from hashlib import sha256
-from time import perf_counter
+from time import perf_counter, time
 
 from qdrant_client import models
-from rank_bm25 import BM25Okapi
 from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -16,88 +15,12 @@ from .auth import Principal, redis
 from .config import settings
 from .db import Chunk, Document
 from .embedding import REVISIONS, embed, rerank
+from .lexical import EQUIPMENT_PATTERN as EQUIPMENT_PATTERN
+from .lexical import STOP, sparse_vector
+from .lexical import tokenize as tokenize
 from .schemas import SearchInput
 from .storage import VECTOR_COLLECTION, vectors
 
-TOKEN_PATTERN = re.compile(r"[^\W_]+(?:-[^\W_]+)*", re.UNICODE)
-EQUIPMENT_PATTERN = re.compile(r"\b[A-Z]{1,8}-\d{2,12}[A-Z]{0,4}\b", re.IGNORECASE)
-STOP = set(
-    [
-        "a",
-        "an",
-        "and",
-        "are",
-        "as",
-        "at",
-        "be",
-        "by",
-        "can",
-        "could",
-        "did",
-        "do",
-        "does",
-        "for",
-        "from",
-        "given",
-        "had",
-        "has",
-        "how",
-        "i",
-        "in",
-        "is",
-        "it",
-        "its",
-        "me",
-        "of",
-        "on",
-        "or",
-        "should",
-        "that",
-        "the",
-        "their",
-        "there",
-        "these",
-        "this",
-        "to",
-        "use",
-        "was",
-        "what",
-        "when",
-        "where",
-        "which",
-        "who",
-        "will",
-        "with",
-        "would",
-        "you",
-        "att",
-        "av",
-        "de",
-        "den",
-        "det",
-        "då",
-        "en",
-        "ett",
-        "för",
-        "hur",
-        "i",
-        "inte",
-        "med",
-        "och",
-        "om",
-        "på",
-        "som",
-        "till",
-        "under",
-        "vad",
-        "var",
-        "vem",
-        "vilken",
-        "vilket",
-        "är",
-        "ska",
-    ]
-)
 REWRITES = (
     (r"\b(cadence|periodicity)\b", "interval schedule frequency"),
     (r"\b(checks?|checks cadence)\b", "inspection"),
@@ -122,10 +45,6 @@ class Hit:
     score: float
     current: bool
     equipment_code: str | None
-
-
-def tokenize(text: str) -> list[str]:
-    return TOKEN_PATTERN.findall(text.casefold())
 
 
 def keywords(text: str) -> set[str]:
@@ -169,23 +88,6 @@ def document_for(db: Session, principal: Principal, document_id: str) -> Documen
     return db.scalar(visible_documents(principal).where(Document.id == document_id))
 
 
-def sparse_rank(query: str, chunks: list[Chunk], count: int) -> list[tuple[str, float]]:
-    document_tokens = [tokenize(chunk.text) for chunk in chunks]
-    if not any(document_tokens):
-        return []
-    query_tokens = tokenize(query)
-    term_set = set(query_tokens) - STOP
-    if not term_set:
-        return []
-    scores = BM25Okapi(document_tokens).get_scores(query_tokens)
-    rows = [
-        (chunk.id, float(score))
-        for chunk, score, tokens in zip(chunks, scores, document_tokens, strict=True)
-        if term_set.intersection(tokens)
-    ]
-    return sorted(rows, key=lambda row: (-row[1], row[0]))[:count]
-
-
 @lru_cache(maxsize=256)
 def query_embedding(tenant: str, query: str) -> list[float]:
     cfg = settings()
@@ -205,25 +107,38 @@ def query_embedding(tenant: str, query: str) -> list[float]:
     return value
 
 
-def dense_rank(query: str, docs: list[Document], tenant: str, count: int) -> list[tuple[str, float]]:
-    query_filter = models.Filter(
-        must=[
-            models.FieldCondition(key="tenant", match=models.MatchValue(value=tenant)),
-            models.FieldCondition(key="index_id", match=models.MatchAny(any=[doc.index_id for doc in docs])),
-        ]
-    )
+@lru_cache(maxsize=256)
+def vector_rank(
+    query: str,
+    index_ids: tuple[str, ...],
+    tenant: str,
+    employee: bool,
+    count: int,
+    kind: str,
+    epoch: int,
+) -> tuple[tuple[str, float], ...]:
+    filters = [
+        models.FieldCondition(key="tenant", match=models.MatchValue(value=tenant)),
+        models.FieldCondition(key="index_id", match=models.MatchAny(any=list(index_ids))),
+    ]
+    if employee:
+        filters.append(models.FieldCondition(key="visibility", match=models.MatchValue(value="workspace")))
+    query_vector = sparse_vector(query, query=True) if kind == "lexical" else query_embedding(tenant, query)
+    if isinstance(query_vector, models.SparseVector) and not query_vector.indices:
+        return ()
     points = (
         vectors()
         .query_points(
             VECTOR_COLLECTION,
-            query=query_embedding(tenant, query),
-            query_filter=query_filter,
+            query=query_vector,
+            using=kind,
+            query_filter=models.Filter(must=filters),
             limit=count,
             with_payload=False,
         )
         .points
     )
-    return [(str(point.id), point.score) for point in points]
+    return tuple((str(point.id), point.score) for point in points)
 
 
 def retrieve(db: Session, principal: Principal, args: SearchInput) -> tuple[list[Hit], float]:
@@ -240,11 +155,12 @@ def retrieve(db: Session, principal: Principal, args: SearchInput) -> tuple[list
     if not docs:
         return [], (perf_counter() - start) * 1000
     by_id = {doc.id: doc for doc in docs}
-    chunks = list(db.scalars(select(Chunk).where(Chunk.document_id.in_(by_id)).order_by(Chunk.id)))
-    known = {chunk.id: chunk for chunk in chunks}
     candidate_count = max(18, args.limit * 3)
-    sparse = sparse_rank(query, chunks, candidate_count) if args.strategy != "dense" else []
-    dense = dense_rank(query, docs, principal.tenant, candidate_count) if args.strategy != "bm25" else []
+    index_ids = tuple(sorted(doc.index_id for doc in docs))
+    scope = (query, index_ids, principal.tenant, not principal.admin, candidate_count)
+    epoch = int(time() // 15)
+    sparse = vector_rank(*scope, "lexical", epoch) if args.strategy != "dense" else ()
+    dense = vector_rank(*scope, "dense", epoch) if args.strategy != "bm25" else ()
     if args.strategy == "bm25":
         ranked = sparse
     elif args.strategy == "dense":
@@ -253,6 +169,14 @@ def retrieve(db: Session, principal: Principal, args: SearchInput) -> tuple[list
         ranked = reciprocal_rank_fusion(
             {"bm25": [key for key, _ in sparse], "dense": [key for key, _ in dense]}
         )
+    if not ranked:
+        return [], (perf_counter() - start) * 1000
+    known = {
+        chunk.id: chunk
+        for chunk in db.scalars(
+            select(Chunk).where(Chunk.id.in_([key for key, _ in ranked]), Chunk.document_id.in_(by_id))
+        )
+    }
     ranked = [(key, score) for key, score in ranked if key in known]
     if ranked and args.strategy in {"rerank", "agent"}:
         rerank_ids = [key for key, _ in ranked[: min(candidate_count, 18)]]

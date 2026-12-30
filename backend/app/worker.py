@@ -7,6 +7,7 @@ from sqlalchemy import delete, select, update
 from .config import settings
 from .db import Chunk, Document, Page, SessionLocal, uuid
 from .embedding import embed
+from .lexical import sparse_vector
 from .storage import (
     VECTOR_COLLECTION,
     UnsafeDocument,
@@ -63,7 +64,12 @@ def materialize(doc_id: str, index_id: str) -> None:
         doc = db.get(Document, doc_id)
         if not doc or doc.index_id != index_id or doc.status not in {"queued", "processing"}:
             return
-        tenant, key = doc.tenant, doc.object_key
+        tenant, key, visibility, equipment_code = (
+            doc.tenant,
+            doc.object_key,
+            doc.visibility,
+            doc.equipment_code,
+        )
     if not set_progress(doc_id, index_id, 10):
         return
     body = objects().get_object(Bucket=cfg.s3_bucket, Key=key)["Body"]
@@ -88,8 +94,15 @@ def materialize(doc_id: str, index_id: str) -> None:
         points.extend(
             models.PointStruct(
                 id=chunk.id,
-                vector=vector,
-                payload={"tenant": tenant, "document_id": doc_id, "index_id": index_id, "page": chunk.page},
+                vector={"dense": vector, "lexical": sparse_vector(chunk.text)},
+                payload={
+                    "tenant": tenant,
+                    "document_id": doc_id,
+                    "index_id": index_id,
+                    "page": chunk.page,
+                    "visibility": visibility,
+                    "equipment_code": equipment_code,
+                },
             )
             for chunk, vector in zip(batch, vectors_batch, strict=True)
         )
