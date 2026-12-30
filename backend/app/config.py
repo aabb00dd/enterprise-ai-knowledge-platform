@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     rerank_revision: str | None = None
     inference_threads: int = Field(default=2, ge=1, le=8)
     generation_mode: Literal["extractive", "ollama", "hosted"] = "extractive"
+    generation_timeout_s: float = Field(default=90, ge=10, le=180)
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:3b"
     hosted_model_url: str = ""

@@ -28,7 +28,7 @@ dependencies = [
 
 [project.optional-dependencies]
 observability = ["langfuse>=3.12,<4"]
-docling = ["docling>=2.58,<3"]
+docling = ["docling>=2.58,<3", "torchvision>=0.29,<1"]
 ragas = ["ragas>=0.3,<0.4", "langchain-community==0.4.1", "langchain-ollama>=0.3,<2"]
 
 [dependency-groups]

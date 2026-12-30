@@ -357,7 +357,7 @@ def select_with_model(
         "additionalProperties": False,
     }
     with observe("select-evidence", "generation", {"prompt_version": PROMPT_VERSION}) as span:
-        with httpx.Client(timeout=httpx.Timeout(50, connect=5)) as http:
+        with httpx.Client(timeout=httpx.Timeout(cfg.generation_timeout_s, connect=5)) as http:
             if cfg.generation_mode == "ollama":
                 response = http.post(
                     f"{cfg.ollama_url.rstrip('/')}/api/chat",
@@ -366,7 +366,7 @@ def select_with_model(
                         "messages": prompt,
                         "stream": False,
                         "format": selection_schema,
-                        "options": {"temperature": 0, "num_predict": 128, "num_ctx": 6144},
+                        "options": {"temperature": 0, "num_predict": 32, "num_ctx": 6144},
                     },
                 )
                 response.raise_for_status()

@@ -61,13 +61,14 @@ The local Langfuse console uses port 3100. Credentials for the console and proje
 
 ## Optional integration limits
 
-- A local Ollama 0.13.5 request returned model usage for Qwen2.5 0.5B. The app’s evidence-selection smoke reached its model timeout on this Cloud CPU and returned an insufficient-evidence response. The held-out benchmark used extractive mode.
-- The held-out run measured verbatim citation support. A model-judged RAGAS faithfulness score remains pending, as do an end-to-end Docling ingestion run and a hosted model-provider run.
+- A local Ollama 0.13.5 request returned model usage for Qwen2.5 0.5B. The initial app smoke reached its 50-second timeout on this Cloud CPU and safely withheld an answer. The adapter now budgets up to 90 seconds by default and bounds structured output to 32 tokens. The held-out benchmark used extractive mode.
+- The held-out run measured verbatim citation support. An optional one-case RAGAS sample started but the local judge hit the smoke test's 110-second limit without returning a score. The hosted provider path remains unverified.
+- Docling converted a real synthetic PDF and preserved its fact on physical page 1. This tested the selectable parser and the corrected CPU wheel pairing. It did not cover scanned pages or the optional Compose image build. [Docling smoke evidence](evidence/docling-smoke.json)
 - The verified Langfuse smoke covers extraction-mode traces and feedback. Hosted-model costs, token usage in exported generation spans, and tool-call rate monitoring require further runs.
 
 ## Security scope
 
-See [security and publication review](security.md) for the controls, rights and limits. Source inputs, accounts and restricted fixtures are synthetic. The OSV batch query covered 140 pinned deployable Python package versions and returned zero advisories. It checked the upstream PyTorch version for the CPU-index build. The runtime PyPI audit had reported zero advisories earlier, and a final PyPI repeat encountered an HTTP 503. The production npm audit reported zero advisories. The Matplotlib development installation included Pillow 13.0.0, with advisory CVE-2026-137940. The deployed dependency set excludes both Matplotlib and Pillow. The tracked workflow also scans Git history and production npm dependencies.
+See [security and publication review](security.md) for the controls, rights and limits. Source inputs, accounts and restricted fixtures are synthetic. The OSV batch query covered 140 pinned deployable Python package versions and returned zero advisories. It checked the upstream PyTorch version for the CPU-index build. The runtime PyPI audit had reported zero advisories earlier, and a final PyPI repeat encountered an HTTP 503. The production npm audit reported zero advisories. The default deployment excludes Pillow. The optional Docling profile and Matplotlib development installation include Pillow 13.0.0. The optional profile OSV query checked 191 pinned versions and identified the corresponding ImageMath advisory. [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) The tracked workflow also scans Git history and production npm dependencies.
 
 A separate synthetic PDF check confirmed that a paragraph containing an instruction to substitute a canary value was excluded from answer selection. The authorized inspection interval remained citable at page 1. This covers the tested pattern and leaves broader adversarial evaluation for a separate corpus.
 
