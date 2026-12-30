@@ -38,7 +38,7 @@ x-langfuse-dependencies: &langfuse-dependencies
 
 services:
   langfuse-db:
-    image: postgres:17.7-alpine
+    image: postgres:19.0-alpine
     profiles: [observability]
     restart: unless-stopped
     environment:
