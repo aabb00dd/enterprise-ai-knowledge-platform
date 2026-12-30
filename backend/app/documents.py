@@ -2,11 +2,15 @@ import logging
 from hashlib import sha256
 from typing import Annotated, Literal
 
+from botocore.exceptions import BotoCoreError, ClientError
+from botocore.response import StreamingBody
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.types import Receive, Scope, Send
 
 from .auth import Principal, actor, admin, audit
 from .config import settings
@@ -45,13 +49,14 @@ def lookup(db: Session, principal: Principal, document_id: str) -> Document:
 
 
 def enqueue(db: Session, doc: Document) -> None:
+    generation = doc.index_id
     try:
-        index_document.delay(doc.id, doc.index_id)
+        index_document.delay(doc.id, generation)
     except Exception as exc:
         # Worker acceptance can be ambiguous. A stale delivery can only publish
         # while its generation still matches a queued or processing row.
         db.refresh(doc, with_for_update=True)
-        if doc.status == "queued":
+        if doc.status == "queued" and doc.index_id == generation:
             doc.status, doc.error = "failed", "The indexing queue could not be reached. Retry reindexing."
             db.commit()
         logger.error("document_queue_error id=%s error_type=%s", doc.id, type(exc).__name__)
@@ -136,7 +141,7 @@ def source_page(
     document_id: str, page: int, principal: Principal = Depends(actor), db: Session = Depends(session)
 ):
     doc = lookup(db, principal, document_id)
-    record = db.get(Page, (doc.id, page)) if doc.status == "ready" else None
+    record = db.get(Page, (doc.id, page)) if doc.status == "ready" and 1 <= page <= 2_147_483_647 else None
     if record is None:
         raise HTTPException(404, "Page not found")
     return {
@@ -148,23 +153,36 @@ def source_page(
     }
 
 
+class PDFDownload(StreamingResponse):
+    def __init__(self, source: StreamingBody, document_id: str, content_length: int | None):
+        self.source = source
+        headers = {
+            "Content-Disposition": f'attachment; filename="{document_id}.pdf"',
+            "Cache-Control": "no-store",
+        }
+        if content_length is not None:
+            headers["Content-Length"] = str(content_length)
+        super().__init__(
+            source.iter_chunks(chunk_size=64 * 1024), media_type="application/pdf", headers=headers
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self.source.close()
+
+
 @router.get("/{document_id}/file")
 def download(document_id: str, principal: Principal = Depends(actor), db: Session = Depends(session)):
     doc = lookup(db, principal, document_id)
     if doc.status != "ready":
         raise HTTPException(409, "Document is not available until validation completes")
-    data = objects().get_object(Bucket=cfg.s3_bucket, Key=doc.object_key)["Body"]
     try:
-        return Response(
-            data.read(),
-            media_type="application/pdf",
-            headers={
-                "Content-Disposition": f'attachment; filename="{doc.id}.pdf"',
-                "Cache-Control": "no-store",
-            },
-        )
-    finally:
-        data.close()
+        stored = objects().get_object(Bucket=cfg.s3_bucket, Key=doc.object_key)
+    except (BotoCoreError, ClientError) as exc:
+        raise HTTPException(503, "Document storage is unavailable") from exc
+    return PDFDownload(stored["Body"], doc.id, stored.get("ContentLength"))
 
 
 @router.post("/{document_id}/reindex", status_code=202)
@@ -202,7 +220,7 @@ def remove(document_id: str, principal: Principal = Depends(admin), db: Session 
     if doc.status != "deleting":
         doc.status = "deleting"
         audit(db, principal, "document.delete", doc.id)
-        db.commit()
+    db.commit()
     try:
         purge_document.delay(doc.id)
     except Exception as exc:

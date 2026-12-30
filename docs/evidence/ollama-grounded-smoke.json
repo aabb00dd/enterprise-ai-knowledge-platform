@@ -1,0 +1,25 @@
+[
+  {
+    "provider": "ollama",
+    "language": "en",
+    "question": "What is the standard filter inspection interval for M-204?",
+    "answer": "45 days [1]",
+    "answer_mode": "generative",
+    "generation_status": "generated",
+    "usage": {
+      "input_tokens": 78,
+      "output_tokens": 4,
+      "total_tokens": 82,
+      "cost_usd": 0.0
+    },
+    "latency_ms": 50853.247,
+    "citations": [
+      {
+        "title": "Conveyor Transfer Module Service Manual",
+        "version": "2.0",
+        "page": 1,
+        "excerpt": "M-204 has a standard filter inspection interval of 45 days."
+      }
+    ]
+  }
+]

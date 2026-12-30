@@ -2,17 +2,19 @@ import json
 import logging
 from time import perf_counter
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import StreamingResponse
+from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from .agent import compare_versions, run_agent
 from .answering import PROMPT_VERSION, answer, reconcile_maintenance
-from .auth import Principal, actor, audit, redis
+from .auth import Principal, actor, audit, redis, resolve_session
 from .config import settings
 from .db import Conversation, Document, Feedback, Message, SessionLocal, session
+from .generation import synthesize
 from .retrieval import retrieve, visible_documents
 from .schemas import ChatInput, ComparisonInput, FeedbackInput, SearchInput
 from .telemetry import observe, score
@@ -83,6 +85,8 @@ def conversation(conversation_id: str, principal: Principal = Depends(actor), db
                 if all(citation["document_id"] in visible for citation in msg.citations)
                 else [],
                 "status": msg.status,
+                "answer_mode": msg.answer_mode,
+                "generation_status": msg.generation_status,
             }
             for msg in messages
         ],
@@ -93,8 +97,39 @@ def event(kind: str, **fields) -> str:
     return json.dumps({"type": kind, **fields}, ensure_ascii=False, default=str) + "\n"
 
 
+def enforce_release_scope(
+    db: Session, session_id: str | None, principal: Principal, current_ids: set[str], comparison_ids: set[str]
+) -> None:
+    current = resolve_session(session_id, db)
+    if current is None or (current.subject, current.tenant, current.role) != (
+        principal.subject,
+        principal.tenant,
+        principal.role,
+    ):
+        raise PermissionError("Session authority changed")
+    required = current_ids | comparison_ids
+    if not required:
+        return
+    rows = db.execute(
+        visible_documents(current)
+        .where(
+            Document.id.in_(required),
+            Document.status == "ready",
+        )
+        .with_only_columns(Document.id, Document.current)
+    )
+    authorized = {doc_id for doc_id, active in rows if active or doc_id not in current_ids}
+    if authorized != required:
+        raise PermissionError("Document authority changed")
+
+
 @router.post("/chat")
-def chat(body: ChatInput, principal: Principal = Depends(actor), db: Session = Depends(session)):
+def chat(
+    body: ChatInput,
+    request: Request,
+    principal: Principal = Depends(actor),
+    db: Session = Depends(session),
+):
     if body.conversation_id:
         conversation = conversation_for(db, principal, body.conversation_id)
         if conversation is None:
@@ -108,6 +143,8 @@ def chat(body: ChatInput, principal: Principal = Depends(actor), db: Session = D
     conversation_id = conversation.id
     db.add(Message(conversation_id=conversation_id, role="user", content=body.question))
     db.commit()
+    session_id = request.session.get("sid")
+    mode = body.answer_mode or ("extractive" if settings().generation_mode == "extractive" else "generative")
 
     def stream():
         yield event("meta", conversation_id=conversation_id)
@@ -119,10 +156,10 @@ def chat(body: ChatInput, principal: Principal = Depends(actor), db: Session = D
                 metadata={
                     "strategy": body.strategy,
                     "prompt_version": PROMPT_VERSION,
-                    "mode": settings().generation_mode,
+                    "mode": mode,
                 },
             ) as workflow:
-                with SessionLocal.begin() as store:
+                with SessionLocal() as store:
                     tools = []
                     agent_result = {}
                     with observe("retrieval", "retriever") as span:
@@ -146,14 +183,32 @@ def chat(body: ChatInput, principal: Principal = Depends(actor), db: Session = D
                             agent_result.get("maintenance", []),
                             body.language,
                         )
-                    if result.calculation:
-                        tools.append("calculator")
+                    report = agent_result.get("report")
+                    current_ids = {citation["document_id"] for citation in result.citations}
+                    if report:
+                        current_ids.update(item["document_id"] for item in report["documents"])
+                    compare_ids = set(agent_result.get("compared_document_ids", []))
+                if mode == "generative":
+                    with SessionLocal() as store:
+                        enforce_release_scope(store, session_id, principal, current_ids, compare_ids)
+                synthesis = synthesize(result, body.question, body.language, principal.tenant, mode)
+                result = synthesis.answer
+                if synthesis.answer_mode == "generative":
+                    result = reconcile_maintenance(
+                        body.question, result, agent_result.get("maintenance", []), body.language
+                    )
+                if result.calculation:
+                    tools.append("calculator")
+                with SessionLocal.begin() as store:
+                    enforce_release_scope(store, session_id, principal, current_ids, compare_ids)
                     message = Message(
                         conversation_id=conversation_id,
                         role="assistant",
                         content=result.text,
                         citations=result.citations,
                         status=result.status,
+                        answer_mode=synthesis.answer_mode,
+                        generation_status=synthesis.status,
                     )
                     store.add(message)
                     audit(store, principal, f"assistant.{result.status}", conversation_id)
@@ -167,8 +222,13 @@ def chat(body: ChatInput, principal: Principal = Depends(actor), db: Session = D
                             "citation_count": len(result.citations),
                             "tool_count": len(tools),
                             "retrieval_ms": retrieval_ms,
+                            "answer_mode": synthesis.answer_mode,
+                            "generation_status": synthesis.status,
                         }
                     )
+        except PermissionError:
+            yield event("error", detail="The session or source access changed. Sign in or ask again.")
+            return
         except Exception as exc:
             logger.error("assistant_error strategy=%s type=%s", body.strategy, type(exc).__name__)
             yield event("error", detail="The assistant could not complete this request. Try again.")
@@ -190,6 +250,10 @@ def chat(body: ChatInput, principal: Principal = Depends(actor), db: Session = D
             retrieval_ms=round(retrieval_ms, 3),
             latency_ms=round((perf_counter() - started) * 1000, 3),
             usage=result.usage,
+            answer_mode=synthesis.answer_mode,
+            requested_answer_mode=mode,
+            generation_status=synthesis.status,
+            generation_cache_hit=synthesis.cache_hit,
             report=agent_result.get("report"),
             comparison=agent_result.get("comparison"),
         )
@@ -225,7 +289,10 @@ def feedback(body: FeedbackInput, principal: Principal = Depends(actor), db: Ses
     )
     audit(db, principal, "assistant.feedback", message.id)
     db.commit()
-    score(redis.get(f"trace:{message.id}"), "user-feedback", float(body.rating))
+    try:
+        score(redis.get(f"trace:{message.id}"), "user-feedback", float(body.rating))
+    except RedisError:
+        logger.warning("feedback_telemetry_unavailable message_id=%s", message.id)
     return Response(status_code=204)
 
 

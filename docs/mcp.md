@@ -9,7 +9,9 @@ The application exposes four read-only tools through Streamable HTTP at `/mcp/`.
 | `maintenance_history` | `code` |
 | `document_comparison` | Document IDs `first` and `second` for two revisions of the same document |
 
-Sign in to the app through OIDC or a disposable synthetic demo instance. From an authenticated client, make a same-origin `POST /api/mcp/token`. The returned bearer grant lives for 15 minutes, is stored hashed in Redis, and stops working when the parent web session is revoked. The application rechecks current membership on tool calls. The MCP client sets an Authorization header and uses the returned endpoint. This is manually provisioned bearer authentication and does not implement MCP OAuth discovery or dynamic client registration.
+Sign in to the app through OIDC or a disposable synthetic demo instance. From an authenticated client, make a same-origin `POST /api/mcp/token`. The returned bearer grant lasts up to 15 minutes and its lifetime cannot exceed the remaining web session. Redis stores a hash of the bearer token. A sign-out or a detected membership role change revokes the associated web session and its MCP grants.
+
+The client sends the bearer token in the Authorization header and uses the endpoint returned at issuance. Clients need support for manually configured bearer credentials over Streamable HTTP. After upgrading a running instance from a previous release, sign in again to issue fresh role-bound credentials.
 
 ```py
 import asyncio
@@ -37,4 +39,4 @@ async def run():
 asyncio.run(run())
 ```
 
-See the live test in [test_live.py](../backend/tests/test_live.py) for an authenticated request, an MCP SDK round trip, and revocation on logout.
+A smoke run negotiated protocol version `2025-11-25` with the MCP Python SDK. It used live PostgreSQL and Redis and returned the caller's equipment when two workspaces used the same code. A workspace role update invalidated the earlier grant. The test suite also covers an authenticated SDK round trip and revocation on logout. [Live tests](../backend/tests/test_live.py) · [Session and grant tests](../backend/tests/test_access_hardening.py)

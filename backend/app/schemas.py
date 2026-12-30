@@ -7,12 +7,17 @@ Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1,
 EquipmentCode = Annotated[
     str,
     StringConstraints(
-        strip_whitespace=True, to_upper=True, min_length=2, max_length=32, pattern=r"^[A-Z0-9][A-Z0-9-]+$"
+        strip_whitespace=True,
+        to_upper=True,
+        min_length=2,
+        max_length=32,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9-]+$",
     ),
 ]
 Identifier = Annotated[str, StringConstraints(pattern=r"^[a-f0-9-]{36}$")]
 Strategy = Literal["bm25", "dense", "hybrid", "rerank", "rewrite", "agent"]
 Role = Literal["admin", "employee"]
+AnswerMode = Literal["extractive", "generative"]
 
 
 class Input(BaseModel):
@@ -32,6 +37,7 @@ class ChatInput(Input):
     conversation_id: Identifier | None = None
     strategy: Strategy = "hybrid"
     language: Literal["en", "sv"] = "en"
+    answer_mode: AnswerMode | None = None
 
 
 class DemoInput(Input):

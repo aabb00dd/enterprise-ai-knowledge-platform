@@ -3,7 +3,7 @@ import {
   ArrowDownRight, ArrowDownToLine, ArrowUp, ArrowUpRight, BookOpen, Check, ChevronDown, ClipboardList, FileSearch,
   Globe2, Layers3, MessageSquare, ShieldAlert, Sparkles, Square, ThumbsDown, ThumbsUp, Wrench,
 } from 'lucide-react'
-import { api, chat, errorMessage, formatDate, jsonBody, type Citation, type DocumentRecord, type MaintenanceReport, type Message } from './api'
+import { api, chat, errorMessage, formatDate, jsonBody, type AnswerMode, type Citation, type DocumentRecord, type MaintenanceReport, type Message } from './api'
 import { ComparisonResult } from './Library'
 import { Empty, ErrorNotice, Loading } from './ui'
 
@@ -28,8 +28,9 @@ const prompts = [
   },
 ]
 
-export default function Assistant({ conversationId, onConversation, documentCount, recentDocuments, onLibrary, onSource }: {
+export default function Assistant({ conversationId, onConversation, documentCount, recentDocuments, onLibrary, onSource, generativeAvailable }: {
   conversationId?: string
+  generativeAvailable: boolean
   onConversation: (id: string) => void
   documentCount: number
   recentDocuments: DocumentRecord[]
@@ -39,6 +40,7 @@ export default function Assistant({ conversationId, onConversation, documentCoun
   const [messages, setMessages] = useState<Message[]>([])
   const [question, setQuestion] = useState('')
   const [strategy, setStrategy] = useState<'hybrid' | 'agent'>('agent')
+  const [answerMode, setAnswerMode] = useState<AnswerMode>('extractive')
   const [language, setLanguage] = useState<'en' | 'sv'>('en')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
@@ -81,7 +83,7 @@ export default function Assistant({ conversationId, onConversation, documentCoun
     let complete = false
     let returnedThread: string | undefined
     try {
-      for await (const event of chat({ question: value, conversation_id: thread, strategy, language }, controller.signal)) {
+      for await (const event of chat({ question: value, conversation_id: thread, strategy, language, answer_mode: answerMode }, controller.signal)) {
         if (event.type === 'meta') {
           returnedThread = event.conversation_id
           setThread(event.conversation_id)
@@ -94,6 +96,7 @@ export default function Assistant({ conversationId, onConversation, documentCoun
           setMessages((previous) => updateLast(previous, (message) => ({
             ...message, id: event.message_id, citations: event.citations, status: event.status, tools: event.tools,
             report: event.report, comparison: event.comparison,
+            answer_mode: event.answer_mode, generation_status: event.generation_status,
           })))
         }
         if (event.type === 'error') throw new Error(event.detail ?? event.message ?? 'The assistant could not finish this answer.')
@@ -163,6 +166,12 @@ export default function Assistant({ conversationId, onConversation, documentCoun
                 {message.status && message.status !== 'answered' && (
                   <div className="message-status"><ShieldAlert size={16} />{message.status === 'conflict' ? 'Conflicting evidence' : 'Insufficient evidence'}</div>
                 )}
+                {message.answer_mode && <p className="muted tool-list">
+                  {message.answer_mode === 'generative' ? 'Generated from cited evidence'
+                    : message.generation_status === 'unavailable' ? 'Source excerpts · model unavailable'
+                    : message.generation_status === 'rejected' ? 'Source excerpts · model response failed validation'
+                    : 'Source excerpts'}
+                </p>}
                 {message.content ? <p className="message-content">{message.content}</p> : <Loading label="Checking your workspace sources…" />}
                 {message.citations?.length > 0 && (
                   <div className="message-sources" aria-label="Source citations">
@@ -219,6 +228,14 @@ export default function Assistant({ conversationId, onConversation, documentCoun
                 </select>
                 <ChevronDown size={13} />
               </div>
+              {generativeAvailable && <div className="composer-select">
+                <Sparkles size={15} />
+                <select aria-label="Answer style" value={answerMode}
+                  onChange={(event) => setAnswerMode(event.target.value === 'generative' ? 'generative' : 'extractive')}>
+                  <option value="extractive">Source excerpts</option><option value="generative">Generated answer</option>
+                </select>
+                <ChevronDown size={13} />
+              </div>}
               {pending
                 ? <button className="send-button" type="button" aria-label="Stop answer" onClick={() => abort.current?.abort()}><Square size={16} /></button>
                 : <button className="send-button" type="submit" aria-label="Send question" disabled={!question.trim() || loading}><ArrowUp size={20} /></button>}

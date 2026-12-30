@@ -27,7 +27,7 @@ docker compose exec ollama ollama pull qwen2.5:1.5b
 docker compose up -d --force-recreate api
 ```
 
-For local observability, see [verification and configuration](docs/verification.md). For optional Docling conversion, set `INCLUDE_DOCLING=true` and `PROCESSOR=docling` in the private environment and rebuild.
+For local observability, see [verification and configuration](docs/verification.md). [OCR and document ingestion details](docs/ingestion.md). For optional Docling conversion, set `INCLUDE_DOCLING=true` and `PROCESSOR=docling` in the private environment and rebuild.
 
 ## Capabilities
 

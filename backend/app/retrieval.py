@@ -20,7 +20,7 @@ from .schemas import SearchInput
 from .storage import VECTOR_COLLECTION, vectors
 
 TOKEN_PATTERN = re.compile(r"[^\W_]+(?:-[^\W_]+)*", re.UNICODE)
-EQUIPMENT_PATTERN = re.compile(r"\b[A-Z]{1,8}-\d{2,12}\b", re.IGNORECASE)
+EQUIPMENT_PATTERN = re.compile(r"\b[A-Z]{1,8}-\d{2,12}[A-Z]{0,4}\b", re.IGNORECASE)
 STOP = set(
     [
         "a",

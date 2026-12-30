@@ -12,7 +12,7 @@ import { BrandMark, ErrorNotice, Loading } from './ui'
 
 type Page = 'assistant' | 'documents' | 'equipment' | 'evaluations' | 'admin'
 type DemoWorkspace = 'forge' | 'harbor'
-type PublicConfig = { demo_enabled: boolean; oidc_enabled: boolean }
+type PublicConfig = { demo_enabled: boolean; oidc_enabled: boolean; generation_modes?: ("extractive" | "generative")[] }
 
 const pages: { id: Page; label: string; icon: LucideIcon }[] = [
   { id: 'assistant', label: 'Knowledge assistant', icon: Sparkles },
@@ -73,7 +73,7 @@ export default function App() {
   }
 
   if (!identity) return <SignIn config={config} loading={authLoading} error={authError} onDemo={(role, workspace) => void signIn(role, workspace)} />
-  return <Workspace key={`${identity.tenant}:${identity.subject}`} identity={identity} route={route} authError={authError} onSignOut={() => void signOut()} />
+  return <Workspace key={`${identity.tenant}:${identity.subject}`} identity={identity} route={route} config={config} authError={authError} onSignOut={() => void signOut()} />
 }
 
 function SignIn({ config, loading, error, onDemo }: {
@@ -109,7 +109,8 @@ function SignIn({ config, loading, error, onDemo }: {
   )
 }
 
-function Workspace({ identity, route, authError, onSignOut }: {
+function Workspace({ identity, route, config, authError, onSignOut }: {
+  config?: PublicConfig
   identity: Identity; route: Route; authError: string; onSignOut: () => void
 }) {
   const [documents, setDocuments] = useState<DocumentRecord[]>([])
@@ -222,6 +223,7 @@ function Workspace({ identity, route, authError, onSignOut }: {
           {page === 'assistant' && <Assistant
             key={`${route.conversationId ?? 'new'}-${assistantKey}`}
             conversationId={route.conversationId}
+            generativeAvailable={Boolean(config?.generation_modes?.includes("generative"))}
             onConversation={(id) => { setActiveThread(id); void loadConversations() }}
             documentCount={indexed.length}
             recentDocuments={indexed}

@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     chunk_words: int = Field(default=180, ge=30, le=350)
     chunk_overlap: int = Field(default=35, ge=0, le=150)
     processor: Literal["pymupdf", "docling"] = "pymupdf"
+    ocr_enabled: bool = True
+    ocr_languages: str = Field(default="eng+swe", pattern=r"^[a-z]{3}(?:\+[a-z]{3}){0,3}$")
+    ocr_max_pages: int = Field(default=60, ge=1, le=200)
     embedding_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
     embedding_revision: str | None = None
     rerank_model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
@@ -42,11 +45,16 @@ class Settings(BaseSettings):
     inference_threads: int = Field(default=2, ge=1, le=8)
     generation_mode: Literal["extractive", "ollama", "hosted"] = "extractive"
     generation_timeout_s: float = Field(default=90, ge=10, le=180)
+    generation_threads: int = Field(default=2, ge=1, le=16)
+    generation_parallel: int = Field(default=1, ge=1, le=8)
+    generation_context_tokens: int = Field(default=1536, ge=768, le=8192)
+    generation_output_tokens: int = Field(default=48, ge=16, le=256)
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen2.5:3b"
     hosted_model_url: str = ""
     hosted_model_api_key: SecretStr | None = None
     hosted_model: str = ""
+    hosted_model_ca_file: Path | None = None
     input_cost_per_million: float | None = None
     output_cost_per_million: float | None = None
     langfuse_public_key: str = ""
@@ -67,9 +75,7 @@ class Settings(BaseSettings):
 
     @property
     def cookie_secure(self) -> bool:
-        return (
-            self.secure_cookies if self.secure_cookies is not None else self.app_origin.startswith("https://")
-        )
+        return self.app_origin.startswith("https://") or bool(self.secure_cookies)
 
 
 @lru_cache

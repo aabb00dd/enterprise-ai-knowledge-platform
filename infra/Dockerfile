@@ -10,6 +10,9 @@ RUN npm run build
 FROM ghcr.io/astral-sh/uv:0.13.9 AS uv
 
 FROM python:3.12-slim-bookworm AS application
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-swe \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=uv /uv /usr/local/bin/uv
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONPATH="/app/backend:/app" \

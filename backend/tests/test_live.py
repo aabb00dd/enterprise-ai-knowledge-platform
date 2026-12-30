@@ -62,8 +62,10 @@ def upload(client, title, version, pdf, *, visibility="workspace", code=None):
     )
 
 
-def chat(client, question, strategy="hybrid"):
-    response = client.post("/api/chat", json={"question": question, "strategy": strategy})
+def chat(client, question, strategy="hybrid", *, answer_mode=None):
+    response = client.post(
+        "/api/chat", json={"question": question, "strategy": strategy, "answer_mode": answer_mode}
+    )
     response.raise_for_status()
     events = [json.loads(line) for line in response.iter_lines()]
     assert events[0]["type"] == "meta"
@@ -246,3 +248,40 @@ def test_mcp_sdk_tool_calls_and_logout_revocation(live):
         "/mcp/", headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
     )
     assert response.status_code == 401
+
+
+def test_scanned_pdf_is_indexed_and_cited_at_its_physical_page(live, make_scanned_pdf):
+    admin, employee = live["admin"], live["employee"]
+    login(admin, "admin")
+    login(employee, "employee")
+    code = "SC-" + str(uuid4().int % 10**8).zfill(8)
+    title = f"Synthetic scan verification {code}"
+    equipment = admin.post("/api/equipment", json={"code": code, "name": title, "confirmed": True})
+    equipment.raise_for_status()
+    pdf = make_scanned_pdf(
+        f"Native cover for {code}",
+        f"{code} has a standard filter inspection interval of 63 days.",
+        "Filterkontroll ska utföras var fjärde vecka.",
+    )
+    response = upload(admin, title, "1.0", pdf, code=code)
+    response.raise_for_status()
+    record = response.json()["id"]
+    try:
+        assert wait_document(admin, record)["progress"] == 100
+        scan = employee.get(f"/api/documents/{record}/pages/2")
+        scan.raise_for_status()
+        assert "63 days" in scan.json()["text"]
+        swedish = employee.get(f"/api/documents/{record}/pages/3")
+        swedish.raise_for_status()
+        assert "fjärde vecka" in swedish.json()["text"].casefold()
+        _, text, done = chat(
+            employee,
+            f"What is the standard filter inspection interval for {code}?",
+            "bm25",
+            answer_mode="extractive",
+        )
+        assert "63 days" in text
+        assert any(c["document_id"] == record and c["page"] == 2 for c in done["citations"])
+    finally:
+        assert admin.delete(f"/api/documents/{record}").status_code in {204, 404}
+        wait_document(admin, record, "absent")

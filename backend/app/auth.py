@@ -1,15 +1,19 @@
 import re
 import secrets
+from collections.abc import Mapping
 from dataclasses import dataclass
 from hashlib import sha256
+from math import isfinite
 from time import time
 
 from authlib.integrations.starlette_client import OAuth, OAuthError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from httpx import HTTPError
 from redis import Redis
 from redis.exceptions import RedisError
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 from starlette.responses import RedirectResponse
 
 from .config import settings
@@ -22,6 +26,8 @@ router = APIRouter(prefix="/auth", tags=["authentication"])
 oauth = OAuth()
 SESSION_SECONDS = 8 * 60 * 60
 WORKSPACE_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,62}")
+SESSION_ID = re.compile(r"[A-Za-z0-9_-]{43}")
+MEMBERSHIP_ROLES = frozenset({"admin", "employee"})
 
 
 @dataclass(frozen=True)
@@ -76,17 +82,26 @@ def rate_limit(key: str, limit: int) -> None:
 
 
 def resolve_session(token: str | None, db: Session) -> Principal | None:
-    if not token or len(token) != 43:
+    if not isinstance(token, str) or not SESSION_ID.fullmatch(token):
         return None
-    data = redis.get(f"session:{token}")
-    if not data:
+    key = f"session:{token}"
+    data = redis.get(key)
+    if not isinstance(data, str):
         return None
-    subject, tenant = data.split("|", 1)
+    fields = data.split("|")
+    if len(fields) != 3:
+        return None
+    subject, tenant, granted_role = fields
+    if not subject or not WORKSPACE_ID.fullmatch(tenant) or granted_role not in MEMBERSHIP_ROLES:
+        return None
     member = db.get(Membership, (subject, tenant))
-    user = db.get(User, subject)
-    if not member or not user or member.role not in {"admin", "employee"}:
+    if not member or member.role != granted_role:
+        redis.delete(key)
         return None
-    return Principal(subject, tenant, member.role, user.name)
+    user = db.get(User, subject)
+    if not user:
+        return None
+    return Principal(subject, tenant, granted_role, user.name)
 
 
 def actor(request: Request, db: Session = Depends(session)) -> Principal:
@@ -106,12 +121,24 @@ def admin(principal: Principal = Depends(actor)) -> Principal:
     return principal
 
 
-def establish(request: Request, principal: Principal) -> None:
+def establish(request: Request, principal: Principal, expires_at: int | None = None) -> None:
     previous = request.session.get("sid")
-    if previous:
-        redis.delete(f"session:{previous}")
     token = secrets.token_urlsafe(32)
-    redis.set(f"session:{token}", f"{principal.subject}|{principal.tenant}", ex=SESSION_SECONDS)
+    if expires_at is not None and expires_at <= time():
+        raise HTTPException(401, "OpenID Connect sign-in failed")
+    expiry = {"ex": SESSION_SECONDS} if expires_at is None else {"exat": expires_at}
+    try:
+        with redis.pipeline() as pipe:
+            pipe.set(
+                f"session:{token}",
+                f"{principal.subject}|{principal.tenant}|{principal.role}",
+                **expiry,
+            )
+            if isinstance(previous, str) and SESSION_ID.fullmatch(previous):
+                pipe.delete(f"session:{previous}")
+            pipe.execute()
+    except RedisError as exc:
+        raise HTTPException(503, "Session service unavailable") from exc
     request.session.clear()
     request.session["sid"] = token
 
@@ -132,11 +159,16 @@ def provision(db: Session, principal: Principal, name: str) -> None:
     db.commit()
 
 
+def rate_limit_sign_in(request: Request, limit: int) -> None:
+    client = request.client
+    rate_limit(f"auth:{client.host if client else 'unknown'}", limit)
+
+
 @router.post("/demo")
 def demo(body: DemoInput, request: Request, db: Session = Depends(session)):
     if not cfg.enable_demo_auth:
         raise HTTPException(404, "Demo sign-in is disabled")
-    rate_limit(f"auth:{request.client.host}", 120)
+    rate_limit_sign_in(request, 120)
     tenant = f"demo-{body.workspace}"
     name = f"Demo {body.role.title()}"
     principal = Principal(f"{tenant}-{body.role}", tenant, body.role, name)
@@ -149,45 +181,76 @@ def demo(body: DemoInput, request: Request, db: Session = Depends(session)):
 async def login(request: Request):
     if not cfg.oidc_issuer:
         raise HTTPException(503, "OpenID Connect is not configured")
-    rate_limit(f"auth:{request.client.host}", 30)
+    await run_in_threadpool(rate_limit_sign_in, request, 30)
     redirect = cfg.oidc_redirect_uri or f"{cfg.app_origin.rstrip('/')}/api/auth/callback"
-    return await oauth.provider.authorize_redirect(request, redirect)
+    try:
+        return await oauth.provider.authorize_redirect(request, redirect)
+    except HTTPError as exc:
+        raise HTTPException(503, "OpenID Connect provider unavailable") from exc
+
+
+def oidc_session_expiry(claim: object) -> int:
+    if not isinstance(claim, (int, float)) or isinstance(claim, bool):
+        raise ValueError("Invalid ID token expiration")
+    if isinstance(claim, float) and not isfinite(claim):
+        raise ValueError("Invalid ID token expiration")
+    now = time()
+    deadline = int(min(claim, now + SESSION_SECONDS))
+    if deadline <= now:
+        raise ValueError("ID token has expired")
+    return deadline
+
+
+def finish_oidc_sign_in(request: Request, principal: Principal, expires_at: int) -> None:
+    with SessionLocal() as db:
+        provision(db, principal, principal.tenant)
+    establish(request, principal, expires_at)
 
 
 @router.get("/callback")
 async def callback(request: Request):
     if not cfg.oidc_issuer:
         raise HTTPException(503, "OpenID Connect is not configured")
-    rate_limit(f"auth:{request.client.host}", 30)
+    await run_in_threadpool(rate_limit_sign_in, request, 30)
     try:
         token = await oauth.provider.authorize_access_token(request)
+        if not isinstance(token.get("id_token"), str) or not token["id_token"]:
+            raise ValueError("Missing ID token")
         claims = token["userinfo"]
-        if claims.get("iss") != issuer or not claims.get("sub"):
+        if not isinstance(claims, Mapping):
+            raise ValueError("Invalid ID token claims")
+        subject = claims.get("sub")
+        if claims.get("iss") != issuer or not isinstance(subject, str) or not subject:
             raise ValueError("Invalid issuer or subject")
+        expires_at = oidc_session_expiry(claims.get("exp"))
         tenant = claims.get("workspace")
         if not isinstance(tenant, str) or not WORKSPACE_ID.fullmatch(tenant) or tenant.startswith("demo-"):
             raise HTTPException(403, "Your identity has no provisioned workspace")
         roles = claims.get("roles", [])
-        if not isinstance(roles, list) or not {"admin", "employee"}.intersection(roles):
+        if not isinstance(roles, list) or not MEMBERSHIP_ROLES.intersection(roles):
             raise HTTPException(403, "Your identity has no application role")
-        sub = sha256(f"{cfg.oidc_issuer}|{claims['sub']}".encode()).hexdigest()
+        sub = sha256(f"{cfg.oidc_issuer}|{subject}".encode()).hexdigest()
         principal = Principal(
             sub,
             tenant,
             "admin" if "admin" in roles else "employee",
             str(claims.get("name") or claims.get("preferred_username") or "Workspace member")[:120],
         )
+    except HTTPError as exc:
+        raise HTTPException(503, "OpenID Connect provider unavailable") from exc
     except (OAuthError, KeyError, ValueError, TypeError) as exc:
         raise HTTPException(401, "OpenID Connect sign-in failed") from exc
-    with SessionLocal() as db:
-        provision(db, principal, tenant)
-    establish(request, principal)
+    await run_in_threadpool(finish_oidc_sign_in, request, principal, expires_at)
     return RedirectResponse("/", status_code=303)
 
 
 @router.post("/logout", status_code=204)
 def logout(request: Request):
-    if token := request.session.get("sid"):
-        redis.delete(f"session:{token}")
+    token = request.session.get("sid")
+    if isinstance(token, str) and SESSION_ID.fullmatch(token):
+        try:
+            redis.delete(f"session:{token}")
+        except RedisError as exc:
+            raise HTTPException(503, "Session service unavailable") from exc
     request.session.clear()
     return Response(status_code=204)
