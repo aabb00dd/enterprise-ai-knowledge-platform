@@ -219,7 +219,7 @@ def evaluate_row(client, row, strategy, limit, with_chat, *, answer_mode=None):
 
 def load_questions(split, suite="legacy"):
     names = ("dev", "heldout") if split == "all" else (split,)
-    prefix = "stress-" if suite == "stress" else ""
+    prefix = f"{suite}-" if suite != "legacy" else ""
     return [
         json.loads(line)
         for name in names
@@ -288,6 +288,25 @@ def summarize(rows, limit):
     return summary
 
 
+def load_checkpoint(path, profile):
+    if not path or not path.exists():
+        return {}
+    prior = json.loads(path.read_text())
+    if prior.get("profile") != profile:
+        raise ValueError("Benchmark checkpoint was created with different cases or settings")
+    return {(row["id"], row["strategy"]): row for row in prior["cases"]}
+
+
+def save_checkpoint(path, profile, cases):
+    if path:
+        path.parent.mkdir(exist_ok=True, parents=True)
+        temporary = path.with_suffix(path.suffix + ".tmp")
+        temporary.write_text(
+            json.dumps({"profile": profile, "cases": list(cases.values())}, ensure_ascii=False)
+        )
+        temporary.replace(path)
+
+
 def benchmark(
     url,
     rows,
@@ -300,6 +319,7 @@ def benchmark(
     answer_mode=None,
     expect_generation=None,
     request_timeout=180,
+    checkpoint=None,
 ):
     results_by_strategy = {strategy: [] for strategy in strategies}
     with (
@@ -318,12 +338,24 @@ def benchmark(
             )
         if answer_mode == "generative" and generation_mode not in {"ollama", "hosted"}:
             raise RuntimeError("The generative comparison needs a configured application model provider.")
+        profile = hashlib.sha256(
+            json.dumps(
+                [url, rows, strategies, limit, with_chat, suite, workspace, answer_mode, config.json()],
+                ensure_ascii=False,
+                sort_keys=True,
+            ).encode()
+        ).hexdigest()
+        completed = load_checkpoint(checkpoint, profile)
         warmup = load_questions("dev", suite)[0]
         for strategy in strategies:
             search(employee, warmup, strategy, limit)
         for i, row in enumerate(rows):
             offset = i % len(strategies)
             for strategy in strategies[offset:] + strategies[:offset]:
+                key = (row["id"], strategy)
+                if key in completed:
+                    results_by_strategy[strategy].append(completed[key])
+                    continue
                 try:
                     result = evaluate_row(
                         clients[row["role"]], row, strategy, limit, with_chat, answer_mode=answer_mode
@@ -332,6 +364,8 @@ def benchmark(
                     raise RuntimeError(
                         f"{strategy} failed for {row['id']}: HTTP {exc.response.status_code}"
                     ) from exc
+                completed[key] = result
+                save_checkpoint(checkpoint, profile, completed)
                 results_by_strategy[strategy].append(result)
             if (i + 1) % 10 == 0 or i + 1 == len(rows):
                 print(
@@ -362,7 +396,7 @@ def main():
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--suite", choices=SUITES, default="legacy")
     parser.add_argument(
-        "--workspace", choices=WORKSPACES, help="Defaults to forge for legacy and harbor for stress."
+        "--workspace", choices=WORKSPACES, help="Defaults to the selected suite’s dedicated demo workspace."
     )
     parser.add_argument("--split", choices=("dev", "heldout", "all"), default="heldout")
     parser.add_argument("--strategy", choices=STRATEGIES, action="append")
@@ -380,6 +414,9 @@ def main():
     parser.add_argument("--sample", type=int, help="Run a fixed subset of N questions.")
     parser.add_argument("--stratify", action="store_true", help="Cycle by category when taking a sample.")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--checkpoint", type=Path, help="Save and resume measured cases for an interrupted run."
+    )
     args = parser.parse_args()
     if not 1 <= args.limit <= 10:
         parser.error("--limit must be between 1 and 10")
@@ -409,6 +446,7 @@ def main():
         answer_mode=args.answer_mode,
         expect_generation=args.expect_generation,
         request_timeout=args.request_timeout,
+        checkpoint=args.checkpoint,
     )
     args.output.parent.mkdir(exist_ok=True, parents=True)
     report = {

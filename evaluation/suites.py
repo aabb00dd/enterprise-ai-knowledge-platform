@@ -5,8 +5,8 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SUITES = ("legacy", "stress")
-WORKSPACES = ("forge", "harbor")
+SUITES = ("legacy", "stress", "manuals")
+WORKSPACES = ("forge", "harbor", "public")
 STRESS_FILES = ("fixtures/stress-corpus.json", "data/stress-dev.jsonl", "data/stress-heldout.jsonl")
 
 
@@ -21,4 +21,4 @@ def verify_stress_manifest():
 
 
 def workspace_for(suite, workspace=None):
-    return workspace or ("harbor" if suite == "stress" else "forge")
+    return workspace or {"legacy": "forge", "stress": "harbor", "manuals": "public"}[suite]

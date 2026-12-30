@@ -42,7 +42,7 @@ class ChatInput(Input):
 
 class DemoInput(Input):
     role: Role
-    workspace: Literal["forge", "harbor"] = "forge"
+    workspace: Literal["forge", "harbor", "public"] = "forge"
 
 
 class EquipmentInput(Input):

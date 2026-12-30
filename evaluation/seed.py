@@ -7,7 +7,7 @@ import time
 import httpx
 import pymupdf
 
-from evaluation.suites import ROOT, SUITES, WORKSPACES, verify_stress_manifest, workspace_for
+from evaluation.suites import ROOT, WORKSPACES, verify_stress_manifest, workspace_for
 
 DEFAULT_URL = "http://127.0.0.1:3000"
 
@@ -109,7 +109,7 @@ def seed(client, corpus, *, timeout=900, equipment_codes=None, workspace="forge"
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default=DEFAULT_URL)
-    parser.add_argument("--suite", choices=SUITES, default="legacy")
+    parser.add_argument("--suite", choices=("legacy", "stress"), default="legacy")
     parser.add_argument(
         "--workspace", choices=WORKSPACES, help="Defaults to forge for legacy and harbor for stress."
     )
