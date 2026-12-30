@@ -1,0 +1,22 @@
+{
+  "observations": [
+    {
+      "name": "assistant.query",
+      "type": "SPAN"
+    },
+    {
+      "name": "retrieval",
+      "type": "RETRIEVER"
+    },
+    {
+      "name": "answer.validate",
+      "type": "SPAN"
+    }
+  ],
+  "scores": [
+    {
+      "name": "user-feedback",
+      "value": 1
+    }
+  ]
+}

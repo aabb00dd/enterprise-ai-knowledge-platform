@@ -42,3 +42,4 @@ Evaluate the same workflow with a separately labeled industrial corpus and domai
 - LangGraph workflow design, typed tools, MCP and deterministic calculations.
 - OIDC registration, role-based document access, tenant isolation and audit logging.
 - Reproducible retrieval benchmarking and end-to-end testing with pytest, Vitest and Playwright.
+- Langfuse instrumentation with persisted retrieval spans and linked feedback.

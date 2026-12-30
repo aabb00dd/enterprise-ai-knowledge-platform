@@ -12,10 +12,10 @@ The verification environment uses Python 3.12 and Node.js 24. It runs PostgreSQL
 | Vitest and Vite | Four tests passed and the production build succeeded |
 | Playwright with Chromium | Six passed, including live Keycloak registration |
 | Compose and GitHub workflow | Compose configurations and workflow lint passed. PostgreSQL and Redis containers passed health checks. |
-| Full application image | The daemon ran out of overlay space while unpacking the Node base image. Full Compose startup remains unverified here. |
-| GitHub Actions | Workflow prepared. A hosted run requires publication. |
+| Full application image | Built and started successfully in GitHub Actions. The separate local Cloud build ran out of overlay space while unpacking the Node base image. |
+| GitHub Actions | All three jobs passed, including live Compose API tests, Playwright, and dependency and secret scans. [Run 52725072677](https://github.com/aabb00dd/enterprise-ai-knowledge-platform/actions/runs/52725072677) |
 
-The lifecycle test uploaded, indexed, queried, reindexed, and deleted real PDFs. It inspected the persisted Qdrant generation and PostgreSQL page and chunk rows, checked role and tenant isolation, and verified that purged citations became unavailable in conversation history.
+The hosted run exercised application commit `0d3c987`. The lifecycle test uploaded, indexed, queried, reindexed, and deleted real PDFs. It inspected the persisted Qdrant generation and PostgreSQL page and chunk rows, checked role and tenant isolation, and verified that purged citations became unavailable in conversation history.
 
 ## Reproduce the checks
 
@@ -39,6 +39,7 @@ The pytest integration suite inspects PostgreSQL and Qdrant after a real upload 
 | Current and archived document versions | [Document library](screenshots/document-library.png) |
 | Equipment service history at 390 px | [Mobile workspace](screenshots/mobile-equipment.png) |
 | Measured held-out results in the app | [Retrieval dashboard](screenshots/retrieval-evaluation.png) |
+| Persisted assistant trace and feedback | [Langfuse trace](screenshots/langfuse-trace.png) |
 
 ![Fieldwork answering a question about synthetic equipment M-204](screenshots/knowledge-assistant.png)
 
@@ -54,10 +55,20 @@ docker compose --env-file .env --env-file .local/langfuse.env \
   -f compose.yaml -f infra/compose.langfuse.yaml up -d --build
 ```
 
+A live smoke test used Langfuse 3.227.3. We asked M-204’s inspection interval through the real API, verified the cited manual, and submitted positive feedback. The Langfuse worker persisted the root query, retrieval and answer-validation spans and the feedback score in ClickHouse. This exercise used extractive mode. See the [persisted observations and score](evidence/langfuse-spans.json) and the [capture from the running Langfuse console](screenshots/langfuse-trace.png).
+
 The local Langfuse console uses port 3100. Credentials for the console and project are generated in the ignored `.local/langfuse.env`. Use the separate configuration for a deployment with its own PostgreSQL, Redis, ClickHouse and object storage.
+
+## Optional integration limits
+
+- A local Ollama 0.13.5 request returned model usage for Qwen2.5 0.5B. The app’s evidence-selection smoke reached its model timeout on this Cloud CPU and returned an insufficient-evidence response. The held-out benchmark used extractive mode.
+- The held-out run measured verbatim citation support. A model-judged RAGAS faithfulness score remains pending, as do an end-to-end Docling ingestion run and a hosted model-provider run.
+- The verified Langfuse smoke covers extraction-mode traces and feedback. Hosted-model costs, token usage in exported generation spans, and tool-call rate monitoring require further runs.
 
 ## Security scope
 
 See [security and publication review](security.md) for the controls, rights and limits. Source inputs, accounts and restricted fixtures are synthetic. The OSV batch query covered 140 pinned deployable Python package versions and returned zero advisories. It checked the upstream PyTorch version for the CPU-index build. The runtime PyPI audit had reported zero advisories earlier, and a final PyPI repeat encountered an HTTP 503. The production npm audit reported zero advisories. The Matplotlib development installation included Pillow 13.0.0, with advisory CVE-2026-137940. The deployed dependency set excludes both Matplotlib and Pillow. The tracked workflow also scans Git history and production npm dependencies.
+
+A separate synthetic PDF check confirmed that a paragraph containing an instruction to substitute a canary value was excluded from answer selection. The authorized inspection interval remained citable at page 1. This covers the tested pattern and leaves broader adversarial evaluation for a separate corpus.
 
 The BTH upstream main was read at commit `f998735e5a53d10a903cf1e5637bc769e56f6fa8`. All work and commits were made in the independent repository.
