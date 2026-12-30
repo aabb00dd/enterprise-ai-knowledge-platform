@@ -1,0 +1,210 @@
+import logging
+from hashlib import sha256
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from .auth import Principal, actor, admin, audit
+from .config import settings
+from .db import Document, Equipment, Page, session, uuid
+from .retrieval import document_for, visible_documents
+from .schemas import UploadMetadata
+from .storage import objects
+from .worker import index_document, purge_document, purge_index
+
+cfg = settings()
+logger = logging.getLogger(__name__)
+router = APIRouter(prefix="/documents", tags=["documents"])
+DOCUMENT_FIELDS = (
+    "id",
+    "title",
+    "version",
+    "visibility",
+    "equipment_code",
+    "current",
+    "status",
+    "progress",
+    "error",
+    "created_at",
+)
+
+
+def summary(doc: Document) -> dict:
+    return {field: getattr(doc, field) for field in DOCUMENT_FIELDS}
+
+
+def lookup(db: Session, principal: Principal, document_id: str) -> Document:
+    doc = document_for(db, principal, document_id)
+    if not doc:
+        raise HTTPException(404, "Document not found")
+    return doc
+
+
+def enqueue(db: Session, doc: Document) -> None:
+    try:
+        index_document.delay(doc.id, doc.index_id)
+    except Exception as exc:
+        # Worker acceptance can be ambiguous. A stale delivery can only publish
+        # while its generation still matches a queued or processing row.
+        db.refresh(doc, with_for_update=True)
+        if doc.status == "queued":
+            doc.status, doc.error = "failed", "The indexing queue could not be reached. Retry reindexing."
+            db.commit()
+        logger.error("document_queue_error id=%s error_type=%s", doc.id, type(exc).__name__)
+
+
+@router.get("")
+def documents(principal: Principal = Depends(actor), db: Session = Depends(session)):
+    return [
+        summary(doc)
+        for doc in db.scalars(visible_documents(principal).order_by(Document.created_at.desc(), Document.id))
+    ]
+
+
+@router.post("", status_code=201)
+def upload(
+    file: Annotated[UploadFile, File()],
+    title: Annotated[str, Form(max_length=160)],
+    version: Annotated[str, Form(max_length=40)],
+    visibility: Annotated[Literal["workspace", "admin"], Form()] = "workspace",
+    equipment_code: Annotated[str | None, Form(max_length=32)] = None,
+    current: Annotated[bool, Form()] = True,
+    principal: Principal = Depends(admin),
+    db: Session = Depends(session),
+):
+    try:
+        metadata = UploadMetadata(
+            title=title,
+            version=version,
+            visibility=visibility,
+            equipment_code=equipment_code or None,
+            current=current,
+        )
+    except ValidationError as exc:
+        raise HTTPException(422, "Invalid document metadata") from exc
+    if metadata.equipment_code and not db.get(Equipment, (principal.tenant, metadata.equipment_code)):
+        raise HTTPException(422, "The selected equipment does not exist in this workspace")
+    limit = cfg.max_upload_mb * 1024 * 1024
+    if file.size and file.size > limit:
+        raise HTTPException(413, "The PDF exceeds the configured size limit")
+    data = file.file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(413, "The PDF exceeds the configured size limit")
+    if not data.startswith(b"%PDF-") or file.content_type not in {
+        "application/pdf",
+        "application/octet-stream",
+    }:
+        raise HTTPException(415, "Only PDF uploads are supported")
+    document_id = uuid()
+    key = f"{principal.tenant}/{document_id}.pdf"
+    doc = Document(
+        id=document_id,
+        tenant=principal.tenant,
+        title=metadata.title,
+        title_key=metadata.title.casefold()[:160],
+        version=metadata.version,
+        visibility=metadata.visibility,
+        equipment_code=metadata.equipment_code,
+        current=False,
+        requested_current=metadata.current,
+        sha256=sha256(data).hexdigest(),
+        object_key=key,
+    )
+    db.add(doc)
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "This file or document version already exists in this workspace") from exc
+    try:
+        objects().put_object(Bucket=cfg.s3_bucket, Key=key, Body=data, ContentType="application/pdf")
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(503, "Document storage is unavailable") from exc
+    audit(db, principal, "document.upload", doc.id)
+    db.commit()
+    enqueue(db, doc)
+    return summary(doc)
+
+
+@router.get("/{document_id}/pages/{page}")
+def source_page(
+    document_id: str, page: int, principal: Principal = Depends(actor), db: Session = Depends(session)
+):
+    doc = lookup(db, principal, document_id)
+    record = db.get(Page, (doc.id, page)) if doc.status == "ready" else None
+    if record is None:
+        raise HTTPException(404, "Page not found")
+    return {
+        "document_id": doc.id,
+        "title": doc.title,
+        "version": doc.version,
+        "page": page,
+        "text": record.text,
+    }
+
+
+@router.get("/{document_id}/file")
+def download(document_id: str, principal: Principal = Depends(actor), db: Session = Depends(session)):
+    doc = lookup(db, principal, document_id)
+    if doc.status != "ready":
+        raise HTTPException(409, "Document is not available until validation completes")
+    data = objects().get_object(Bucket=cfg.s3_bucket, Key=doc.object_key)["Body"]
+    try:
+        return Response(
+            data.read(),
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": f'attachment; filename="{doc.id}.pdf"',
+                "Cache-Control": "no-store",
+            },
+        )
+    finally:
+        data.close()
+
+
+@router.post("/{document_id}/reindex", status_code=202)
+def reindex(document_id: str, principal: Principal = Depends(admin), db: Session = Depends(session)):
+    doc = db.scalar(visible_documents(principal).where(Document.id == document_id).with_for_update())
+    if doc is None:
+        raise HTTPException(404, "Document not found")
+    if doc.status in {"queued", "processing"}:
+        raise HTTPException(409, "Document indexing is already in progress")
+    old_index = doc.index_id
+    doc.index_id = uuid()
+    doc.status, doc.progress, doc.error = "queued", 0, None
+    audit(db, principal, "document.reindex", doc.id)
+    db.commit()
+    enqueue(db, doc)
+    try:
+        purge_index.delay(principal.tenant, old_index)
+    except Exception as exc:
+        logger.error("index_cleanup_queue_error id=%s error_type=%s", document_id, type(exc).__name__)
+    return summary(doc)
+
+
+@router.delete("/{document_id}", status_code=204)
+def remove(document_id: str, principal: Principal = Depends(admin), db: Session = Depends(session)):
+    doc = db.scalar(
+        select(Document)
+        .where(
+            Document.id == document_id,
+            Document.tenant == principal.tenant,
+        )
+        .with_for_update()
+    )
+    if doc is None:
+        raise HTTPException(404, "Document not found")
+    if doc.status != "deleting":
+        doc.status = "deleting"
+        audit(db, principal, "document.delete", doc.id)
+        db.commit()
+    try:
+        purge_document.delay(doc.id)
+    except Exception as exc:
+        raise HTTPException(503, "Document is hidden; retry deletion when the queue is available") from exc
+    return Response(status_code=204)

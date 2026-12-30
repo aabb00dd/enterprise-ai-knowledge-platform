@@ -1,0 +1,9 @@
+Fieldwork is provided under GNU AGPL version 3 or later. See LICENSE.
+
+The reciprocal rank fusion routine in backend/app/retrieval.py adapts code from
+BTH DV2658 Project 2520 by Abdalrahman Mohammed and Casper Aborres. The
+original MIT copyright and permission notice is preserved in LICENSES/BTH-MIT.txt.
+
+PyMuPDF is available under AGPL or commercial terms. The default local build
+uses its AGPL distribution. Embedding and reranking weights are obtained
+separately from their respective providers under terms linked in the documentation.
