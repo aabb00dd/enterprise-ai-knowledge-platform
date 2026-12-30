@@ -13,9 +13,9 @@ The verification environment uses Python 3.12 and Node.js 24. It runs PostgreSQL
 | Playwright with Chromium | Six passed, including live Keycloak registration |
 | Compose and GitHub workflow | Compose configurations and workflow lint passed. PostgreSQL and Redis containers passed health checks. |
 | Full application image | Built and started successfully in GitHub Actions. The separate local Cloud build ran out of overlay space while unpacking the Node base image. |
-| GitHub Actions | All three jobs passed, including live Compose API tests, Playwright, and dependency and secret scans. [Run 52725072677](https://github.com/aabb00dd/enterprise-ai-knowledge-platform/actions/runs/52725072677) |
+| GitHub Actions | All three jobs passed, including live Compose API tests, Playwright, and dependency and secret scans. [Run 52728669311](https://github.com/aabb00dd/enterprise-ai-knowledge-platform/actions/runs/52728669311) |
 
-The hosted run exercised application commit `0d3c987`. The lifecycle test uploaded, indexed, queried, reindexed, and deleted real PDFs. It inspected the persisted Qdrant generation and PostgreSQL page and chunk rows, checked role and tenant isolation, and verified that purged citations became unavailable in conversation history.
+The hosted run exercised application commit `5ea4123`. The lifecycle test uploaded, indexed, queried, reindexed, and deleted real PDFs. It inspected the persisted Qdrant generation and PostgreSQL page and chunk rows, checked role and tenant isolation, and verified that purged citations became unavailable in conversation history.
 
 ## Reproduce the checks
 
@@ -61,7 +61,7 @@ The local Langfuse console uses port 3100. Credentials for the console and proje
 
 ## Optional integration limits
 
-- A local Ollama 0.13.5 request returned model usage for Qwen2.5 0.5B. The initial app smoke reached its 50-second timeout on this Cloud CPU and safely withheld an answer. The adapter now budgets up to 90 seconds by default and bounds structured output to 32 tokens. The held-out benchmark used extractive mode.
+- A standalone Ollama 0.13.5 request returned model usage for Qwen2.5 0.5B. In the complete application path, the same model reached the 90-second limit on this Cloud machine and the assistant returned an insufficient-evidence response. The held-out benchmark used extractive mode.
 - The held-out run measured verbatim citation support. An optional one-case RAGAS sample started but the local judge hit the smoke test's 110-second limit without returning a score. The hosted provider path remains unverified.
 - Docling converted a real synthetic PDF and preserved its fact on physical page 1. This tested the selectable parser and the corrected CPU wheel pairing. It did not cover scanned pages or the optional Compose image build. [Docling smoke evidence](evidence/docling-smoke.json)
 - The verified Langfuse smoke covers extraction-mode traces and feedback. Hosted-model costs, token usage in exported generation spans, and tool-call rate monitoring require further runs.
