@@ -1,0 +1,142 @@
+x-langfuse-environment: &langfuse-environment
+  NEXTAUTH_URL: http://localhost:3100
+  NEXTAUTH_SECRET: ${LF_SESSION_SECRET:?Run scripts/configure-observability.sh first}
+  SALT: ${LF_SALT:?Run scripts/configure-observability.sh first}
+  ENCRYPTION_KEY: ${LF_ENCRYPTION_KEY:?Run scripts/configure-observability.sh first}
+  TELEMETRY_ENABLED: "false"
+  DATABASE_URL: postgresql://langfuse:${LF_DATABASE_PASSWORD:?Run scripts/configure-observability.sh first}@langfuse-db:5432/langfuse
+  CLICKHOUSE_MIGRATION_URL: clickhouse://langfuse-clickhouse:9000
+  CLICKHOUSE_URL: http://langfuse-clickhouse:8123
+  CLICKHOUSE_USER: langfuse
+  CLICKHOUSE_PASSWORD: ${LF_CLICKHOUSE_PASSWORD:?Run scripts/configure-observability.sh first}
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  REDIS_HOST: langfuse-redis
+  REDIS_PORT: "6379"
+  REDIS_AUTH: ${LF_REDIS_PASSWORD:?Run scripts/configure-observability.sh first}
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://langfuse-storage:8333
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: langfuse-local
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LF_STORAGE_PASSWORD:?Run scripts/configure-observability.sh first}
+  LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_MEDIA_UPLOAD_REGION: us-east-1
+  LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://langfuse-storage:8333
+  LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: langfuse-local
+  LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${LF_STORAGE_PASSWORD:?Run scripts/configure-observability.sh first}
+
+x-langfuse-dependencies: &langfuse-dependencies
+  langfuse-db:
+    condition: service_healthy
+  langfuse-clickhouse:
+    condition: service_healthy
+  langfuse-redis:
+    condition: service_healthy
+  langfuse-storage:
+    condition: service_healthy
+
+services:
+  langfuse-db:
+    image: postgres:17.7-alpine
+    profiles: [observability]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: langfuse
+      POSTGRES_DB: langfuse
+      POSTGRES_PASSWORD: ${LF_DATABASE_PASSWORD:?Run scripts/configure-observability.sh first}
+    volumes:
+      - langfuse-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "langfuse", "-d", "langfuse"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  langfuse-clickhouse:
+    image: clickhouse/clickhouse-server:26.10.3.7
+    profiles: [observability]
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_USER: langfuse
+      CLICKHOUSE_PASSWORD: ${LF_CLICKHOUSE_PASSWORD:?Run scripts/configure-observability.sh first}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - langfuse-clickhouse:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8123/ping | grep -q '^Ok'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  langfuse-redis:
+    image: redis:8.4-alpine
+    profiles: [observability]
+    restart: unless-stopped
+    command: ["sh", "-ec", "exec redis-server --appendonly yes --maxmemory-policy noeviction --requirepass \"$$REDIS_PASSWORD\""]
+    environment:
+      REDIS_PASSWORD: ${LF_REDIS_PASSWORD:?Run scripts/configure-observability.sh first}
+    volumes:
+      - langfuse-redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q '^PONG'"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  langfuse-storage:
+    image: chrislusf/seaweedfs:4.59
+    profiles: [observability]
+    restart: unless-stopped
+    command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0", "-admin.allowInsecureBind=false", "-webdav=false", "-s3.port.iceberg=0", "-s3.port.lance=0"]
+    environment:
+      AWS_ACCESS_KEY_ID: langfuse-local
+      AWS_SECRET_ACCESS_KEY: ${LF_STORAGE_PASSWORD:?Run scripts/configure-observability.sh first}
+      S3_BUCKET: langfuse
+    volumes:
+      - langfuse-storage:/data
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8333"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  langfuse-web:
+    image: langfuse/langfuse:3.227.3
+    profiles: [observability]
+    restart: unless-stopped
+    depends_on: *langfuse-dependencies
+    ports:
+      - "127.0.0.1:3100:3000"
+    environment:
+      <<: *langfuse-environment
+      LANGFUSE_INIT_ORG_ID: knowledge-local
+      LANGFUSE_INIT_ORG_NAME: Enterprise Knowledge
+      LANGFUSE_INIT_PROJECT_ID: knowledge-traces
+      LANGFUSE_INIT_PROJECT_NAME: Knowledge Assistant
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:?Run scripts/configure-observability.sh first}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:?Run scripts/configure-observability.sh first}
+      LANGFUSE_INIT_USER_EMAIL: operator@example.invalid
+      LANGFUSE_INIT_USER_NAME: Local Operator
+      LANGFUSE_INIT_USER_PASSWORD: ${LF_OPERATOR_PASSWORD:?Run scripts/configure-observability.sh first}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/public/health > /dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 60
+
+  langfuse-worker:
+    image: langfuse/langfuse-worker:3.227.3
+    profiles: [observability]
+    restart: unless-stopped
+    depends_on:
+      <<: *langfuse-dependencies
+      langfuse-web:
+        condition: service_healthy
+    environment: *langfuse-environment
+
+volumes:
+  langfuse-db:
+  langfuse-clickhouse:
+  langfuse-redis:
+  langfuse-storage:

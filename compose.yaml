@@ -1,0 +1,219 @@
+name: enterprise-knowledge
+
+x-backend: &backend
+  image: enterprise-knowledge-app:local
+  platform: linux/amd64
+  build:
+    context: .
+    dockerfile: infra/Dockerfile
+    args:
+      INCLUDE_DOCLING: ${INCLUDE_DOCLING:-false}
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  environment:
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-knowledge}:${POSTGRES_PASSWORD:?Run scripts/configure-local.sh first}@postgres:5432/${POSTGRES_DB:-knowledge}
+    REDIS_URL: redis://:${REDIS_PASSWORD:?Run scripts/configure-local.sh first}@redis:6379/0
+    QDRANT_URL: http://qdrant:6333
+    QDRANT_API_KEY: ${QDRANT_API_KEY:?Run scripts/configure-local.sh first}
+    S3_ENDPOINT_URL: http://storage:8333
+    S3_ACCESS_KEY: ${S3_ACCESS_KEY:-knowledge-local}
+    S3_SECRET_KEY: ${S3_SECRET_KEY:?Run scripts/configure-local.sh first}
+    S3_BUCKET: ${S3_BUCKET:-knowledge-documents}
+    S3_REGION: us-east-1
+    SESSION_SECRET: ${SESSION_SECRET:?Run scripts/configure-local.sh first}
+    APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+    SECURE_COOKIES:
+    ENABLE_DEMO_AUTH: ${ENABLE_DEMO_AUTH:-false}
+    REQUESTS_PER_MINUTE: ${REQUESTS_PER_MINUTE:-120}
+    OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8180/realms/knowledge}
+    OIDC_BACKCHANNEL: ${OIDC_CONTAINER_BACKCHANNEL-http://keycloak:8080/realms/knowledge}
+    OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-enterprise-knowledge}
+    OIDC_CLIENT_SECRET:
+    OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-http://localhost:3000/api/auth/callback}
+    PROCESSOR: ${PROCESSOR:-pymupdf}
+    MAX_UPLOAD_MB:
+    MAX_PDF_PAGES:
+    CHUNK_WORDS:
+    CHUNK_OVERLAP:
+    EMBEDDING_MODEL:
+    EMBEDDING_REVISION:
+    RERANK_MODEL:
+    RERANK_REVISION:
+    GENERATION_MODE: ${GENERATION_MODE:-extractive}
+    OLLAMA_URL: ${OLLAMA_CONTAINER_URL:-http://ollama:11434}
+    OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:1.5b}
+    HOSTED_MODEL_URL:
+    HOSTED_MODEL_API_KEY:
+    HOSTED_MODEL:
+    INPUT_COST_PER_MILLION:
+    OUTPUT_COST_PER_MILLION:
+    LANGFUSE_HOST: ${LANGFUSE_CONTAINER_HOST:-${LANGFUSE_HOST:-http://langfuse-web:3000}}
+    LANGFUSE_PUBLIC_KEY:
+    LANGFUSE_SECRET_KEY:
+    PYTHONPATH: /app/backend:/app
+    HF_HOME: /models
+    UI_DIST: /app/backend/static
+    OMP_NUM_THREADS: "2"
+    INFERENCE_THREADS: "2"
+    MKL_NUM_THREADS: "2"
+  volumes:
+    - models:/models
+
+x-backend-dependencies: &backend-dependencies
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  qdrant:
+    condition: service_healthy
+  storage:
+    condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-knowledge}
+      POSTGRES_USER: ${POSTGRES_USER:-knowledge}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run scripts/configure-local.sh first}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+
+  redis:
+    image: redis:8.4-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Run scripts/configure-local.sh first}
+    command: ["sh", "-ec", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q '^PONG'"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  qdrant:
+    image: qdrant/qdrant:v1.16.2
+    restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?Run scripts/configure-local.sh first}
+    ports:
+      - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
+    volumes:
+      - qdrant:/qdrant/storage
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/6333; printf 'GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3; read -r status <&3; [[ \"$$status\" == *'200 OK'* ]]"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  storage:
+    image: chrislusf/seaweedfs:4.59
+    restart: unless-stopped
+    command: ["mini", "-dir=/data", "-ip.bind=0.0.0.0", "-admin.allowInsecureBind=false", "-webdav=false", "-s3.port.iceberg=0", "-s3.port.lance=0"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-knowledge-local}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Run scripts/configure-local.sh first}
+      S3_BUCKET: ${S3_BUCKET:-knowledge-documents}
+    ports:
+      - "127.0.0.1:${S3_PORT:-9000}:8333"
+    volumes:
+      - storage:/data
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8333"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.7
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm", "--health-enabled=true"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${OIDC_ADMIN_USERNAME:-local-operator}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${OIDC_ADMIN_PASSWORD:?Run scripts/configure-local.sh first}
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx512m"
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+    volumes:
+      - keycloak:/opt/keycloak/data
+      - ./infra/keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/9000; printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3; read -r status <&3; [[ \"$$status\" == *'200 OK'* ]]"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    restart: unless-stopped
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-3000}:8000"
+    depends_on:
+      <<: *backend-dependencies
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/readyz', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 50
+
+  worker:
+    <<: *backend
+    command: ["celery", "--app", "app.worker:celery", "worker", "--concurrency", "1", "--loglevel", "INFO"]
+    restart: unless-stopped
+    depends_on:
+      <<: *backend-dependencies
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "sh", "-ec", "celery --app app.worker:celery inspect ping --destination celery@$$HOSTNAME --timeout 5"]
+      start_period: 30s
+      interval: 30s
+      timeout: 12s
+      retries: 5
+
+  ollama:
+    image: ollama/ollama:0.13.5
+    profiles: ["ollama"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  postgres:
+  redis:
+  qdrant:
+  storage:
+  keycloak:
+  models:
+  ollama:

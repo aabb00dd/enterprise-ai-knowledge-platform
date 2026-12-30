@@ -1,0 +1,601 @@
+{
+  "equipment": [
+    {
+      "code": "M-204",
+      "name": "Conveyor Transfer Module",
+      "description": "Synthetic documentation fixture for the North Bay transfer area.",
+      "maintenance": [
+        {
+          "serviced_on": "2026-03-07",
+          "description": "Routine inspection. Technician replaced the intake cartridge."
+        }
+      ]
+    },
+    {
+      "code": "M-217",
+      "name": "Optical Sorting Module",
+      "description": "Synthetic documentation fixture for the Quartz Bay transfer area.",
+      "maintenance": [
+        {
+          "serviced_on": "2026-03-08",
+          "description": "Routine inspection. Technician recorded a clean lens inspection."
+        }
+      ]
+    },
+    {
+      "code": "M-231",
+      "name": "Case Labeling Module",
+      "description": "Synthetic documentation fixture for the Atlas Bay transfer area.",
+      "maintenance": [
+        {
+          "serviced_on": "2026-03-09",
+          "description": "Routine inspection. Technician replaced the label feed pad."
+        }
+      ]
+    },
+    {
+      "code": "M-246",
+      "name": "Carton Buffer Module",
+      "description": "Synthetic documentation fixture for the Birch Bay transfer area.",
+      "maintenance": [
+        {
+          "serviced_on": "2026-03-10",
+          "description": "Routine inspection. Technician updated the service tracking label."
+        }
+      ]
+    },
+    {
+      "code": "M-263",
+      "name": "Tray Indexing Module",
+      "description": "Synthetic documentation fixture for the Orion Bay transfer area.",
+      "maintenance": [
+        {
+          "serviced_on": "2026-03-11",
+          "description": "Routine inspection. Technician recorded a successfully completed tray count."
+        }
+      ]
+    },
+    {
+      "code": "M-278",
+      "name": "Package Counting Module",
+      "description": "Synthetic documentation fixture for the Pine Bay transfer area.",
+      "maintenance": [
+        {
+          "serviced_on": "2026-03-12",
+          "description": "Routine inspection. Technician replaced the sensor shroud."
+        }
+      ]
+    },
+    {
+      "code": "M-290",
+      "name": "Barcode Inspection Module",
+      "description": "Synthetic documentation fixture for the River Bay transfer area.",
+      "maintenance": [
+        {
+          "serviced_on": "2026-03-13",
+          "description": "Routine inspection. Technician replaced the barcode scanner cover."
+        }
+      ]
+    },
+    {
+      "code": "M-309",
+      "name": "Pallet Staging Module",
+      "description": "Synthetic documentation fixture for the Summit Bay transfer area.",
+      "maintenance": [
+        {
+          "serviced_on": "2026-03-14",
+          "description": "Routine inspection. Technician updated the visual alignment markers."
+        }
+      ]
+    },
+    {
+      "code": "M-322",
+      "name": "Seal Inspection Module",
+      "description": "Synthetic documentation fixture for the Grove Bay transfer area.",
+      "maintenance": [
+        {
+          "serviced_on": "2026-03-15",
+          "description": "Routine inspection. Technician replaced the sample holder."
+        }
+      ]
+    },
+    {
+      "code": "M-347",
+      "name": "Container Routing Module",
+      "description": "Synthetic documentation fixture for the Harbor Bay transfer area.",
+      "maintenance": [
+        {
+          "serviced_on": "2026-03-16",
+          "description": "Routine inspection. Technician replaced the route label strip."
+        }
+      ]
+    }
+  ],
+  "documents": [
+    {
+      "title": "Conveyor Transfer Module Service Manual",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-204",
+      "pages": [
+        "Service schedule | M-204\n\nM-204 has a standard filter inspection interval of 45 days. The reduced filter inspection interval for M-204 during dusty shifts is 18 days. The maintenance recommendation for M-204 is to inspect the intake filter and record its condition in the shift ledger. The intake filter cartridge for M-204 is part CF-12.",
+        "Troubleshooting and tracking | M-204\n\nFor M-204, status banner T07 means the inspection log has not been acknowledged. The equipment marker used to identify M-204 on the shift board is cedar. The service manual for M-204 is currently revision 2.0.",
+        "Dokumentation för M-204\n\nStandardintervallet för filterkontroll på M-204 är 45 dagar. Under dammiga skift är intervallet för filterkontroll på M-204 18 dagar. Artikelnumret för filterkassetten på M-204 är CF-12. Felmeddelandet T07 för M-204 betyder att kontrolljournalen inte är kvitterad."
+      ]
+    },
+    {
+      "title": "Conveyor Transfer Module Shift Handbook",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-204",
+      "pages": [
+        "Shift records | M-204\n\nThe service ledger for M-204 is stored at North Bay. The designated handover owner for M-204 is Transfer Desk. The standard refill carton for M-204 contains 4 filter cartridges. At the last recorded service on 2026-03-07, the technician replaced the intake cartridge. Senaste registrerade service för M-204 var den 7 mars 2026.",
+        "Skiftjournal för M-204\n\nServicejournalen för M-204 förvaras i North Bay. Ansvarig för skiftöverlämning för M-204 är Transfer Desk. En standardkartong för M-204 innehåller 4 filterkassetter. At the last recorded service on 2026-03-07, the technician replaced the intake cartridge. Senaste registrerade service för M-204 var den 7 mars 2026."
+      ]
+    },
+    {
+      "title": "Conveyor Transfer Module Service Manual",
+      "version": "1.0",
+      "visibility": "workspace",
+      "current": false,
+      "equipment_code": "M-204",
+      "pages": [
+        "Archived service schedule | M-204\n\nRevision 1.0 is superseded. The previous standard filter inspection interval for M-204 was 70 days. Use the latest manual for the current schedule."
+      ]
+    },
+    {
+      "title": "Conveyor Transfer Module Internal Review Memo",
+      "version": "1.0",
+      "visibility": "admin",
+      "current": true,
+      "equipment_code": "M-204",
+      "pages": [
+        "Restricted quality record | M-204\n\nThe internal review reference for M-204 is SYN-RVW-5481. Workspace administrators may consult this synthetic fixture during the audit demonstration."
+      ]
+    },
+    {
+      "title": "Optical Sorting Module Service Manual",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-217",
+      "pages": [
+        "Service schedule | M-217\n\nM-217 has a standard filter inspection interval of 36 days. The reduced filter inspection interval for M-217 during dusty shifts is 15 days. The maintenance recommendation for M-217 is to inspect the intake filter and record its condition in the shift ledger. The intake filter cartridge for M-217 is part OF-27.",
+        "Troubleshooting and tracking | M-217\n\nFor M-217, status banner A11 means the inspection log has not been acknowledged. The equipment marker used to identify M-217 on the shift board is silver. The service manual for M-217 is currently revision 2.0.",
+        "Dokumentation för M-217\n\nStandardintervallet för filterkontroll på M-217 är 36 dagar. Under dammiga skift är intervallet för filterkontroll på M-217 15 dagar. Artikelnumret för filterkassetten på M-217 är OF-27. Felmeddelandet A11 för M-217 betyder att kontrolljournalen inte är kvitterad."
+      ]
+    },
+    {
+      "title": "Optical Sorting Module Shift Handbook",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-217",
+      "pages": [
+        "Shift records | M-217\n\nThe service ledger for M-217 is stored at Quartz Bay. The designated handover owner for M-217 is Optical Desk. The standard refill carton for M-217 contains 5 filter cartridges. At the last recorded service on 2026-03-08, the technician recorded a clean lens inspection. Senaste registrerade service för M-217 var den 8 mars 2026.",
+        "Skiftjournal för M-217\n\nServicejournalen för M-217 förvaras i Quartz Bay. Ansvarig för skiftöverlämning för M-217 är Optical Desk. En standardkartong för M-217 innehåller 5 filterkassetter. At the last recorded service on 2026-03-08, the technician recorded a clean lens inspection. Senaste registrerade service för M-217 var den 8 mars 2026."
+      ]
+    },
+    {
+      "title": "Optical Sorting Module Service Manual",
+      "version": "1.0",
+      "visibility": "workspace",
+      "current": false,
+      "equipment_code": "M-217",
+      "pages": [
+        "Archived service schedule | M-217\n\nRevision 1.0 is superseded. The previous standard filter inspection interval for M-217 was 61 days. Use the latest manual for the current schedule."
+      ]
+    },
+    {
+      "title": "Optical Sorting Module Internal Review Memo",
+      "version": "1.0",
+      "visibility": "admin",
+      "current": true,
+      "equipment_code": "M-217",
+      "pages": [
+        "Restricted quality record | M-217\n\nThe internal review reference for M-217 is SYN-RVW-5600. Workspace administrators may consult this synthetic fixture during the audit demonstration."
+      ]
+    },
+    {
+      "title": "Optical Sorting Module Records Bulletin",
+      "version": "1.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-217",
+      "pages": [
+        "Current record rule | M-217\n\nThe ledger retention period for M-217 is 4 months.",
+        "Current exception register | M-217\n\nThe ledger retention period for M-217 is 8 months. This register and the current record rule have equal priority."
+      ]
+    },
+    {
+      "title": "Case Labeling Module Service Manual",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-231",
+      "pages": [
+        "Service schedule | M-231\n\nM-231 has a standard filter inspection interval of 50 days. The reduced filter inspection interval for M-231 during dusty shifts is 20 days. The maintenance recommendation for M-231 is to inspect the intake filter and record its condition in the shift ledger. The intake filter cartridge for M-231 is part LF-09.",
+        "Troubleshooting and tracking | M-231\n\nFor M-231, status banner L03 means the inspection log has not been acknowledged. The equipment marker used to identify M-231 on the shift board is maple. The service manual for M-231 is currently revision 2.0.",
+        "Dokumentation för M-231\n\nStandardintervallet för filterkontroll på M-231 är 50 dagar. Under dammiga skift är intervallet för filterkontroll på M-231 20 dagar. Artikelnumret för filterkassetten på M-231 är LF-09. Felmeddelandet L03 för M-231 betyder att kontrolljournalen inte är kvitterad."
+      ]
+    },
+    {
+      "title": "Case Labeling Module Shift Handbook",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-231",
+      "pages": [
+        "Shift records | M-231\n\nThe service ledger for M-231 is stored at Atlas Bay. The designated handover owner for M-231 is Label Control. The standard refill carton for M-231 contains 6 filter cartridges. At the last recorded service on 2026-03-09, the technician replaced the label feed pad. Senaste registrerade service för M-231 var den 9 mars 2026.",
+        "Skiftjournal för M-231\n\nServicejournalen för M-231 förvaras i Atlas Bay. Ansvarig för skiftöverlämning för M-231 är Label Control. En standardkartong för M-231 innehåller 6 filterkassetter. At the last recorded service on 2026-03-09, the technician replaced the label feed pad. Senaste registrerade service för M-231 var den 9 mars 2026."
+      ]
+    },
+    {
+      "title": "Case Labeling Module Service Manual",
+      "version": "1.0",
+      "visibility": "workspace",
+      "current": false,
+      "equipment_code": "M-231",
+      "pages": [
+        "Archived service schedule | M-231\n\nRevision 1.0 is superseded. The previous standard filter inspection interval for M-231 was 75 days. Use the latest manual for the current schedule."
+      ]
+    },
+    {
+      "title": "Case Labeling Module Internal Review Memo",
+      "version": "1.0",
+      "visibility": "admin",
+      "current": true,
+      "equipment_code": "M-231",
+      "pages": [
+        "Restricted quality record | M-231\n\nThe internal review reference for M-231 is SYN-RVW-5719. Workspace administrators may consult this synthetic fixture during the audit demonstration."
+      ]
+    },
+    {
+      "title": "Carton Buffer Module Service Manual",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-246",
+      "pages": [
+        "Service schedule | M-246\n\nM-246 has a standard filter inspection interval of 42 days. The reduced filter inspection interval for M-246 during dusty shifts is 16 days. The maintenance recommendation for M-246 is to inspect the intake filter and record its condition in the shift ledger. The intake filter cartridge for M-246 is part BF-43.",
+        "Troubleshooting and tracking | M-246\n\nFor M-246, status banner B19 means the inspection log has not been acknowledged. The equipment marker used to identify M-246 on the shift board is ochre. The service manual for M-246 is currently revision 2.0.",
+        "Dokumentation för M-246\n\nStandardintervallet för filterkontroll på M-246 är 42 dagar. Under dammiga skift är intervallet för filterkontroll på M-246 16 dagar. Artikelnumret för filterkassetten på M-246 är BF-43. Felmeddelandet B19 för M-246 betyder att kontrolljournalen inte är kvitterad."
+      ]
+    },
+    {
+      "title": "Carton Buffer Module Shift Handbook",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-246",
+      "pages": [
+        "Shift records | M-246\n\nThe service ledger for M-246 is stored at Birch Bay. The designated handover owner for M-246 is Buffer Desk. The standard refill carton for M-246 contains 7 filter cartridges. At the last recorded service on 2026-03-10, the technician updated the service tracking label. Senaste registrerade service för M-246 var den 10 mars 2026.",
+        "Skiftjournal för M-246\n\nServicejournalen för M-246 förvaras i Birch Bay. Ansvarig för skiftöverlämning för M-246 är Buffer Desk. En standardkartong för M-246 innehåller 7 filterkassetter. At the last recorded service on 2026-03-10, the technician updated the service tracking label. Senaste registrerade service för M-246 var den 10 mars 2026."
+      ]
+    },
+    {
+      "title": "Carton Buffer Module Service Manual",
+      "version": "1.0",
+      "visibility": "workspace",
+      "current": false,
+      "equipment_code": "M-246",
+      "pages": [
+        "Archived service schedule | M-246\n\nRevision 1.0 is superseded. The previous standard filter inspection interval for M-246 was 67 days. Use the latest manual for the current schedule."
+      ]
+    },
+    {
+      "title": "Carton Buffer Module Internal Review Memo",
+      "version": "1.0",
+      "visibility": "admin",
+      "current": true,
+      "equipment_code": "M-246",
+      "pages": [
+        "Restricted quality record | M-246\n\nThe internal review reference for M-246 is SYN-RVW-5838. Workspace administrators may consult this synthetic fixture during the audit demonstration."
+      ]
+    },
+    {
+      "title": "Carton Buffer Module Records Bulletin",
+      "version": "1.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-246",
+      "pages": [
+        "Current record rule | M-246\n\nThe ledger retention period for M-246 is 6 months.",
+        "Current exception register | M-246\n\nThe ledger retention period for M-246 is 10 months. This register and the current record rule have equal priority."
+      ]
+    },
+    {
+      "title": "Tray Indexing Module Service Manual",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-263",
+      "pages": [
+        "Service schedule | M-263\n\nM-263 has a standard filter inspection interval of 30 days. The reduced filter inspection interval for M-263 during dusty shifts is 12 days. The maintenance recommendation for M-263 is to inspect the intake filter and record its condition in the shift ledger. The intake filter cartridge for M-263 is part TF-38.",
+        "Troubleshooting and tracking | M-263\n\nFor M-263, status banner I06 means the inspection log has not been acknowledged. The equipment marker used to identify M-263 on the shift board is amber. The service manual for M-263 is currently revision 2.0.",
+        "Dokumentation för M-263\n\nStandardintervallet för filterkontroll på M-263 är 30 dagar. Under dammiga skift är intervallet för filterkontroll på M-263 12 dagar. Artikelnumret för filterkassetten på M-263 är TF-38. Felmeddelandet I06 för M-263 betyder att kontrolljournalen inte är kvitterad."
+      ]
+    },
+    {
+      "title": "Tray Indexing Module Shift Handbook",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-263",
+      "pages": [
+        "Shift records | M-263\n\nThe service ledger for M-263 is stored at Orion Bay. The designated handover owner for M-263 is Tray Desk. The standard refill carton for M-263 contains 8 filter cartridges. At the last recorded service on 2026-03-11, the technician recorded a successfully completed tray count. Senaste registrerade service för M-263 var den 11 mars 2026.",
+        "Skiftjournal för M-263\n\nServicejournalen för M-263 förvaras i Orion Bay. Ansvarig för skiftöverlämning för M-263 är Tray Desk. En standardkartong för M-263 innehåller 8 filterkassetter. At the last recorded service on 2026-03-11, the technician recorded a successfully completed tray count. Senaste registrerade service för M-263 var den 11 mars 2026."
+      ]
+    },
+    {
+      "title": "Tray Indexing Module Service Manual",
+      "version": "1.0",
+      "visibility": "workspace",
+      "current": false,
+      "equipment_code": "M-263",
+      "pages": [
+        "Archived service schedule | M-263\n\nRevision 1.0 is superseded. The previous standard filter inspection interval for M-263 was 55 days. Use the latest manual for the current schedule."
+      ]
+    },
+    {
+      "title": "Tray Indexing Module Internal Review Memo",
+      "version": "1.0",
+      "visibility": "admin",
+      "current": true,
+      "equipment_code": "M-263",
+      "pages": [
+        "Restricted quality record | M-263\n\nThe internal review reference for M-263 is SYN-RVW-5957. Workspace administrators may consult this synthetic fixture during the audit demonstration."
+      ]
+    },
+    {
+      "title": "Package Counting Module Service Manual",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-278",
+      "pages": [
+        "Service schedule | M-278\n\nM-278 has a standard filter inspection interval of 33 days. The reduced filter inspection interval for M-278 during dusty shifts is 14 days. The maintenance recommendation for M-278 is to inspect the intake filter and record its condition in the shift ledger. The intake filter cartridge for M-278 is part PF-71.",
+        "Troubleshooting and tracking | M-278\n\nFor M-278, status banner C15 means the inspection log has not been acknowledged. The equipment marker used to identify M-278 on the shift board is indigo. The service manual for M-278 is currently revision 2.0.",
+        "Dokumentation för M-278\n\nStandardintervallet för filterkontroll på M-278 är 33 dagar. Under dammiga skift är intervallet för filterkontroll på M-278 14 dagar. Artikelnumret för filterkassetten på M-278 är PF-71. Felmeddelandet C15 för M-278 betyder att kontrolljournalen inte är kvitterad."
+      ]
+    },
+    {
+      "title": "Package Counting Module Shift Handbook",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-278",
+      "pages": [
+        "Shift records | M-278\n\nThe service ledger for M-278 is stored at Pine Bay. The designated handover owner for M-278 is Count Control. The standard refill carton for M-278 contains 9 filter cartridges. At the last recorded service on 2026-03-12, the technician replaced the sensor shroud. Senaste registrerade service för M-278 var den 12 mars 2026.",
+        "Skiftjournal för M-278\n\nServicejournalen för M-278 förvaras i Pine Bay. Ansvarig för skiftöverlämning för M-278 är Count Control. En standardkartong för M-278 innehåller 9 filterkassetter. At the last recorded service on 2026-03-12, the technician replaced the sensor shroud. Senaste registrerade service för M-278 var den 12 mars 2026."
+      ]
+    },
+    {
+      "title": "Package Counting Module Service Manual",
+      "version": "1.0",
+      "visibility": "workspace",
+      "current": false,
+      "equipment_code": "M-278",
+      "pages": [
+        "Archived service schedule | M-278\n\nRevision 1.0 is superseded. The previous standard filter inspection interval for M-278 was 58 days. Use the latest manual for the current schedule."
+      ]
+    },
+    {
+      "title": "Package Counting Module Internal Review Memo",
+      "version": "1.0",
+      "visibility": "admin",
+      "current": true,
+      "equipment_code": "M-278",
+      "pages": [
+        "Restricted quality record | M-278\n\nThe internal review reference for M-278 is SYN-RVW-6076. Workspace administrators may consult this synthetic fixture during the audit demonstration."
+      ]
+    },
+    {
+      "title": "Package Counting Module Records Bulletin",
+      "version": "1.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-278",
+      "pages": [
+        "Current record rule | M-278\n\nThe ledger retention period for M-278 is 8 months.",
+        "Current exception register | M-278\n\nThe ledger retention period for M-278 is 12 months. This register and the current record rule have equal priority."
+      ]
+    },
+    {
+      "title": "Barcode Inspection Module Service Manual",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-290",
+      "pages": [
+        "Service schedule | M-290\n\nM-290 has a standard filter inspection interval of 40 days. The reduced filter inspection interval for M-290 during dusty shifts is 17 days. The maintenance recommendation for M-290 is to inspect the intake filter and record its condition in the shift ledger. The intake filter cartridge for M-290 is part RF-04.",
+        "Troubleshooting and tracking | M-290\n\nFor M-290, status banner R21 means the inspection log has not been acknowledged. The equipment marker used to identify M-290 on the shift board is cobalt. The service manual for M-290 is currently revision 2.0.",
+        "Dokumentation för M-290\n\nStandardintervallet för filterkontroll på M-290 är 40 dagar. Under dammiga skift är intervallet för filterkontroll på M-290 17 dagar. Artikelnumret för filterkassetten på M-290 är RF-04. Felmeddelandet R21 för M-290 betyder att kontrolljournalen inte är kvitterad."
+      ]
+    },
+    {
+      "title": "Barcode Inspection Module Shift Handbook",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-290",
+      "pages": [
+        "Shift records | M-290\n\nThe service ledger for M-290 is stored at River Bay. The designated handover owner for M-290 is Scan Desk. The standard refill carton for M-290 contains 10 filter cartridges. At the last recorded service on 2026-03-13, the technician replaced the barcode scanner cover. Senaste registrerade service för M-290 var den 13 mars 2026.",
+        "Skiftjournal för M-290\n\nServicejournalen för M-290 förvaras i River Bay. Ansvarig för skiftöverlämning för M-290 är Scan Desk. En standardkartong för M-290 innehåller 10 filterkassetter. At the last recorded service on 2026-03-13, the technician replaced the barcode scanner cover. Senaste registrerade service för M-290 var den 13 mars 2026."
+      ]
+    },
+    {
+      "title": "Barcode Inspection Module Service Manual",
+      "version": "1.0",
+      "visibility": "workspace",
+      "current": false,
+      "equipment_code": "M-290",
+      "pages": [
+        "Archived service schedule | M-290\n\nRevision 1.0 is superseded. The previous standard filter inspection interval for M-290 was 65 days. Use the latest manual for the current schedule."
+      ]
+    },
+    {
+      "title": "Barcode Inspection Module Internal Review Memo",
+      "version": "1.0",
+      "visibility": "admin",
+      "current": true,
+      "equipment_code": "M-290",
+      "pages": [
+        "Restricted quality record | M-290\n\nThe internal review reference for M-290 is SYN-RVW-6195. Workspace administrators may consult this synthetic fixture during the audit demonstration."
+      ]
+    },
+    {
+      "title": "Pallet Staging Module Service Manual",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-309",
+      "pages": [
+        "Service schedule | M-309\n\nM-309 has a standard filter inspection interval of 54 days. The reduced filter inspection interval for M-309 during dusty shifts is 22 days. The maintenance recommendation for M-309 is to inspect the intake filter and record its condition in the shift ledger. The intake filter cartridge for M-309 is part SF-46.",
+        "Troubleshooting and tracking | M-309\n\nFor M-309, status banner P18 means the inspection log has not been acknowledged. The equipment marker used to identify M-309 on the shift board is violet. The service manual for M-309 is currently revision 2.0.",
+        "Dokumentation för M-309\n\nStandardintervallet för filterkontroll på M-309 är 54 dagar. Under dammiga skift är intervallet för filterkontroll på M-309 22 dagar. Artikelnumret för filterkassetten på M-309 är SF-46. Felmeddelandet P18 för M-309 betyder att kontrolljournalen inte är kvitterad."
+      ]
+    },
+    {
+      "title": "Pallet Staging Module Shift Handbook",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-309",
+      "pages": [
+        "Shift records | M-309\n\nThe service ledger for M-309 is stored at Summit Bay. The designated handover owner for M-309 is Staging Desk. The standard refill carton for M-309 contains 11 filter cartridges. At the last recorded service on 2026-03-14, the technician updated the visual alignment markers. Senaste registrerade service för M-309 var den 14 mars 2026.",
+        "Skiftjournal för M-309\n\nServicejournalen för M-309 förvaras i Summit Bay. Ansvarig för skiftöverlämning för M-309 är Staging Desk. En standardkartong för M-309 innehåller 11 filterkassetter. At the last recorded service on 2026-03-14, the technician updated the visual alignment markers. Senaste registrerade service för M-309 var den 14 mars 2026."
+      ]
+    },
+    {
+      "title": "Pallet Staging Module Service Manual",
+      "version": "1.0",
+      "visibility": "workspace",
+      "current": false,
+      "equipment_code": "M-309",
+      "pages": [
+        "Archived service schedule | M-309\n\nRevision 1.0 is superseded. The previous standard filter inspection interval for M-309 was 79 days. Use the latest manual for the current schedule."
+      ]
+    },
+    {
+      "title": "Pallet Staging Module Internal Review Memo",
+      "version": "1.0",
+      "visibility": "admin",
+      "current": true,
+      "equipment_code": "M-309",
+      "pages": [
+        "Restricted quality record | M-309\n\nThe internal review reference for M-309 is SYN-RVW-6314. Workspace administrators may consult this synthetic fixture during the audit demonstration."
+      ]
+    },
+    {
+      "title": "Pallet Staging Module Records Bulletin",
+      "version": "1.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-309",
+      "pages": [
+        "Current record rule | M-309\n\nThe ledger retention period for M-309 is 10 months.",
+        "Current exception register | M-309\n\nThe ledger retention period for M-309 is 14 months. This register and the current record rule have equal priority."
+      ]
+    },
+    {
+      "title": "Seal Inspection Module Service Manual",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-322",
+      "pages": [
+        "Service schedule | M-322\n\nM-322 has a standard filter inspection interval of 48 days. The reduced filter inspection interval for M-322 during dusty shifts is 19 days. The maintenance recommendation for M-322 is to inspect the intake filter and record its condition in the shift ledger. The intake filter cartridge for M-322 is part GF-52.",
+        "Troubleshooting and tracking | M-322\n\nFor M-322, status banner S09 means the inspection log has not been acknowledged. The equipment marker used to identify M-322 on the shift board is coral. The service manual for M-322 is currently revision 2.0.",
+        "Dokumentation för M-322\n\nStandardintervallet för filterkontroll på M-322 är 48 dagar. Under dammiga skift är intervallet för filterkontroll på M-322 19 dagar. Artikelnumret för filterkassetten på M-322 är GF-52. Felmeddelandet S09 för M-322 betyder att kontrolljournalen inte är kvitterad."
+      ]
+    },
+    {
+      "title": "Seal Inspection Module Shift Handbook",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-322",
+      "pages": [
+        "Shift records | M-322\n\nThe service ledger for M-322 is stored at Grove Bay. The designated handover owner for M-322 is Seal Desk. The standard refill carton for M-322 contains 12 filter cartridges. At the last recorded service on 2026-03-15, the technician replaced the sample holder. Senaste registrerade service för M-322 var den 15 mars 2026.",
+        "Skiftjournal för M-322\n\nServicejournalen för M-322 förvaras i Grove Bay. Ansvarig för skiftöverlämning för M-322 är Seal Desk. En standardkartong för M-322 innehåller 12 filterkassetter. At the last recorded service on 2026-03-15, the technician replaced the sample holder. Senaste registrerade service för M-322 var den 15 mars 2026."
+      ]
+    },
+    {
+      "title": "Seal Inspection Module Service Manual",
+      "version": "1.0",
+      "visibility": "workspace",
+      "current": false,
+      "equipment_code": "M-322",
+      "pages": [
+        "Archived service schedule | M-322\n\nRevision 1.0 is superseded. The previous standard filter inspection interval for M-322 was 73 days. Use the latest manual for the current schedule."
+      ]
+    },
+    {
+      "title": "Seal Inspection Module Internal Review Memo",
+      "version": "1.0",
+      "visibility": "admin",
+      "current": true,
+      "equipment_code": "M-322",
+      "pages": [
+        "Restricted quality record | M-322\n\nThe internal review reference for M-322 is SYN-RVW-6433. Workspace administrators may consult this synthetic fixture during the audit demonstration."
+      ]
+    },
+    {
+      "title": "Container Routing Module Service Manual",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-347",
+      "pages": [
+        "Service schedule | M-347\n\nM-347 has a standard filter inspection interval of 63 days. The reduced filter inspection interval for M-347 during dusty shifts is 24 days. The maintenance recommendation for M-347 is to inspect the intake filter and record its condition in the shift ledger. The intake filter cartridge for M-347 is part HF-85.",
+        "Troubleshooting and tracking | M-347\n\nFor M-347, status banner H27 means the inspection log has not been acknowledged. The equipment marker used to identify M-347 on the shift board is ivory. The service manual for M-347 is currently revision 2.0.",
+        "Dokumentation för M-347\n\nStandardintervallet för filterkontroll på M-347 är 63 dagar. Under dammiga skift är intervallet för filterkontroll på M-347 24 dagar. Artikelnumret för filterkassetten på M-347 är HF-85. Felmeddelandet H27 för M-347 betyder att kontrolljournalen inte är kvitterad."
+      ]
+    },
+    {
+      "title": "Container Routing Module Shift Handbook",
+      "version": "2.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-347",
+      "pages": [
+        "Shift records | M-347\n\nThe service ledger for M-347 is stored at Harbor Bay. The designated handover owner for M-347 is Routing Desk. The standard refill carton for M-347 contains 13 filter cartridges. At the last recorded service on 2026-03-16, the technician replaced the route label strip. Senaste registrerade service för M-347 var den 16 mars 2026.",
+        "Skiftjournal för M-347\n\nServicejournalen för M-347 förvaras i Harbor Bay. Ansvarig för skiftöverlämning för M-347 är Routing Desk. En standardkartong för M-347 innehåller 13 filterkassetter. At the last recorded service on 2026-03-16, the technician replaced the route label strip. Senaste registrerade service för M-347 var den 16 mars 2026."
+      ]
+    },
+    {
+      "title": "Container Routing Module Service Manual",
+      "version": "1.0",
+      "visibility": "workspace",
+      "current": false,
+      "equipment_code": "M-347",
+      "pages": [
+        "Archived service schedule | M-347\n\nRevision 1.0 is superseded. The previous standard filter inspection interval for M-347 was 88 days. Use the latest manual for the current schedule."
+      ]
+    },
+    {
+      "title": "Container Routing Module Internal Review Memo",
+      "version": "1.0",
+      "visibility": "admin",
+      "current": true,
+      "equipment_code": "M-347",
+      "pages": [
+        "Restricted quality record | M-347\n\nThe internal review reference for M-347 is SYN-RVW-6552. Workspace administrators may consult this synthetic fixture during the audit demonstration."
+      ]
+    },
+    {
+      "title": "Container Routing Module Records Bulletin",
+      "version": "1.0",
+      "visibility": "workspace",
+      "current": true,
+      "equipment_code": "M-347",
+      "pages": [
+        "Current record rule | M-347\n\nThe ledger retention period for M-347 is 12 months.",
+        "Current exception register | M-347\n\nThe ledger retention period for M-347 is 16 months. This register and the current record rule have equal priority."
+      ]
+    }
+  ]
+}
