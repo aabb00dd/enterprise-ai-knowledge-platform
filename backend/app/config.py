@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -66,6 +66,11 @@ class Settings(BaseSettings):
     langfuse_host: str = "http://localhost:3100"
     ui_dist: Path | None = None
     evaluation_path: Path = ROOT / "evaluation/results/benchmark.json"
+
+    @field_validator("ollama_url", mode="before")
+    @classmethod
+    def default_blank_ollama_url(cls, value):
+        return "http://localhost:11434" if isinstance(value, str) and not value.strip() else value
 
     @model_validator(mode="after")
     def validate_settings(self):

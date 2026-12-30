@@ -49,6 +49,7 @@ def _resources() -> tuple[httpx.Client, BoundedSemaphore]:
             max_connections=cfg.generation_parallel, max_keepalive_connections=cfg.generation_parallel
         ),
         follow_redirects=False,
+        trust_env=False,
     )
     return client, BoundedSemaphore(cfg.generation_parallel)
 

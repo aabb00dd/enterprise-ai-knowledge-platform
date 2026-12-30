@@ -8,6 +8,7 @@ from .config import settings
 
 cfg = settings()
 LEGACY_VECTOR_COLLECTION = "industrial_pages"
+DEFAULT_VECTOR_COLLECTION = "industrial_pages_v2"
 VECTOR_COLLECTION = cfg.qdrant_collection
 VECTOR_SIZE = 384
 
@@ -71,6 +72,11 @@ def delete_vectors(tenant: str, *, document_id: str | None = None, index_id: str
             ]
         )
     )
-    for collection in (VECTOR_COLLECTION, LEGACY_VECTOR_COLLECTION):
+    collections = (
+        (VECTOR_COLLECTION, LEGACY_VECTOR_COLLECTION)
+        if VECTOR_COLLECTION == DEFAULT_VECTOR_COLLECTION
+        else (VECTOR_COLLECTION,)
+    )
+    for collection in collections:
         if client.collection_exists(collection):
             client.delete(collection, points_selector=selector, wait=True)

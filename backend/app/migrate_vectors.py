@@ -6,13 +6,21 @@ from sqlalchemy import select
 from .db import Chunk, Document, SessionLocal
 from .embedding import embed
 from .lexical import sparse_vector
-from .storage import LEGACY_VECTOR_COLLECTION, VECTOR_COLLECTION, ensure_collection, vectors
+from .storage import (
+    DEFAULT_VECTOR_COLLECTION,
+    LEGACY_VECTOR_COLLECTION,
+    VECTOR_COLLECTION,
+    ensure_collection,
+    vectors,
+)
 
 
 def migrate() -> tuple[int, int]:
     ensure_collection()
     client = vectors()
-    has_legacy = client.collection_exists(LEGACY_VECTOR_COLLECTION)
+    has_legacy = VECTOR_COLLECTION == DEFAULT_VECTOR_COLLECTION and client.collection_exists(
+        LEGACY_VECTOR_COLLECTION
+    )
     copied = embedded = 0
     with SessionLocal() as db:
         statement = (

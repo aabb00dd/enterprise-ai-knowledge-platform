@@ -39,7 +39,7 @@ def _window(text: str, words_per_chunk: int) -> list[str]:
     words = text.split()
     if len(words) <= words_per_chunk:
         return [text] if words else []
-    overlap = min(cfg.chunk_overlap, words_per_chunk // 3)
+    overlap = min(cfg.chunk_overlap, words_per_chunk - 1)
     return [
         " ".join(words[start : start + words_per_chunk])
         for start in range(0, len(words), words_per_chunk - overlap)

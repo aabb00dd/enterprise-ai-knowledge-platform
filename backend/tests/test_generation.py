@@ -67,3 +67,7 @@ def test_generation_labels_live_cache_and_timeout_per_tenant(monkeypatch):
 @pytest.mark.parametrize("configured", [False, True])
 def test_https_application_cookies_are_always_secure(configured):
     assert Settings(app_origin="https://fieldwork.invalid", secure_cookies=configured).cookie_secure
+
+
+def test_ollama_blank_local_override_uses_loopback():
+    assert Settings(generation_mode="ollama", ollama_url="").ollama_url == "http://localhost:11434"
