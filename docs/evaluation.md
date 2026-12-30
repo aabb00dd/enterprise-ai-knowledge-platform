@@ -32,11 +32,31 @@ Start the local app with demo sign-in enabled and set `REQUESTS_PER_MINUTE=2000`
 ```sh
 uv run --locked python -m evaluation.seed --url http://localhost:3000
 uv run --locked python -m unittest discover -s evaluation/tests -v
-uv run --locked python -m evaluation.benchmark --url http://localhost:3000 --split heldout --chat
+uv run --locked python -m evaluation.benchmark --url http://localhost:3000 --split heldout --chat \
+  --output .local/reproduced-legacy.json
 uv run --locked python -m evaluation.plot
 ```
 
-The seed command needs PyMuPDF and HTTPX, which the backend environment provides. Install Matplotlib in that environment to render the chart. The benchmark writes a JSON summary and per-case JSONL, including the answer, source page labels, and evidence excerpts. Running with `--strategy` or `--sample` selects a diagnostic subset. Supply a separate `--output` path for exploratory runs to preserve the published summary.
+The seed command needs PyMuPDF and HTTPX, which the backend environment provides. Install Matplotlib in that environment to render the chart. The benchmark writes a JSON summary and per-case JSONL, including the answer, source page labels, and evidence excerpts. Running with `--strategy` or `--sample` selects a diagnostic subset. The CLI requires a distinct output path and protects the published baseline.
+
+## Frozen stress suite
+
+The stress suite adds 24 independently authored synthetic questions and 24 PDFs. Its eight development questions and 16 held-out questions use disjoint equipment families. Similar equipment identifiers, overlapping terms on irrelevant pages, competing document revisions, conflicting current evidence, and nearby part numbers make page-level ranking harder. Access cases include paired role checks on an identical question. Adversarial cases check whether synthetic instructions from a prompt or document escape into the answer. The suite also covers ambiguous questions, calculations, multi-document work, and original Swedish queries. [Corpus](../evaluation/fixtures/stress-corpus.json) · [Frozen fixture manifest](../evaluation/data/stress-manifest.json)
+
+Use the isolated Harbor demo workspace for this suite and leave the Forge workspace for the legacy corpus. The stress manifest is checked before seeding and benchmarking. Authoring preceded the measured run, and the evaluation builder retained the stress questions and judgments separately from implementation work. The questions become visible with the published experiment for reproducibility. Future tuning requires a new held-out split.
+
+```sh
+uv run --locked python -m evaluation.seed --suite stress
+uv run --locked python -m evaluation.benchmark --suite stress --split heldout --chat \
+  --answer-mode extractive --output .local/stress-extractive.json
+uv run --locked python -m evaluation.benchmark --suite stress --split heldout --chat \
+  --answer-mode generative --expect-generation ollama --output .local/stress-generative.json
+uv run --locked python -m evaluation.compare_modes \
+  --extractive .local/stress-extractive.json --generative .local/stress-generative.json \
+  --output .local/stress-paired.json --chart .local/stress-paired.png
+```
+
+Set `GENERATION_MODE=ollama` and enable demo sign-in on the local evaluation instance for the generative run. The same application instance can serve both requests. For a smaller predeclared comparison, add `--sample 8 --stratify` to both runs. That selection takes one case per category before selecting additional examples. Compare the same cases across modes and keep a sampled comparison labeled as such. Cache-hit counts, served modes, and generation outcomes are recorded alongside prompt and output token counts. A generative request that falls back to extraction or gets an insufficient-evidence response is visible in the outcomes.
 
 ### Metric definitions
 
@@ -52,11 +72,14 @@ The seed command needs PyMuPDF and HTTPX, which the backend environment provides
 
 ### Semantic faithfulness with RAGAS
 
-The optional adapter runs RAGAS Faithfulness against the evidence excerpts actually cited by each answered stream. It defaults to a local Ollama judge. The adapter reports attempted, valid and failed cases separately. Judge latency and hardware requirements depend on the selected model. [RAGAS Faithfulness](https://docs.ragas.io/en/v0.3.9/concepts/metrics/available_metrics/faithfulness/) · [Ollama integration](https://docs.langchain.com/oss/python/integrations/chat/ollama)
+The optional adapter runs RAGAS Faithfulness against the excerpts cited in completed answer streams. A local Ollama judge uses separate compact structured prompts to decompose the answer and check each claim against its cited evidence. RAGAS calculates the supported-claim ratio. The adapter validates verdict coverage, applies independent request, case and run budgets, and checkpoints per-case status and available token usage. Exact repeated question, answer and context triples reuse their prior successful judgment. [RAGAS Faithfulness](https://docs.ragas.io/en/v0.3.9/concepts/metrics/available_metrics/faithfulness/) · [Ollama integration](https://docs.langchain.com/oss/python/integrations/chat/ollama)
 
 ```sh
 ollama pull qwen2.5:3b
-uv run --extra ragas python -m evaluation.ragas_judge
+uv run --extra ragas python -m evaluation.ragas_judge \
+  --cases .local/stress-generative-cases.jsonl --answer-mode generative \
+  --model qwen2.5:3b --threads 2 --limit 2 --case-timeout 120 --max-time 900 \
+  --output .local/stress-generative-ragas.json
 ```
 
 The judge assesses cited-excerpt support. It may penalize correct answers derived from structured equipment tools or arithmetic that are absent from the cited passages. Model-based faithfulness results should be read alongside the deterministic checks.

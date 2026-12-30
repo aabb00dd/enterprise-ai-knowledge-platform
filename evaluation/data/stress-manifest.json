@@ -1,0 +1,9 @@
+{
+  "suite": "fieldwork-stress-v1",
+  "design": "Independent synthetic fixtures frozen before the measured run.",
+  "files": {
+    "fixtures/stress-corpus.json": "20d984bee271ab64ccbc6caf51f79958e8a5ba5ea452d25a4be6c275e4b7aab3",
+    "data/stress-dev.jsonl": "a0d8feea449cf435c3a86c4575215c7c5170ac759682a5dc4c2335a5c91a5975",
+    "data/stress-heldout.jsonl": "765918e91674408cdfb07886028842685fbb9b1bf5c1225bdf8841cf506b5431"
+  }
+}
