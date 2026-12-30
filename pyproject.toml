@@ -19,7 +19,7 @@ dependencies = [
   "qdrant-client>=1.16,<1.17",
   "rank-bm25==0.2.2",
   "redis>=5,<7",
-  "sentence-transformers>=5.2,<6",
+  "sentence-transformers>=6.3.0,<7",
   "sqlalchemy>=2.0.43,<2.1",
   "torch>=2.6,<3",
   "transformers>=5.25,<6",
