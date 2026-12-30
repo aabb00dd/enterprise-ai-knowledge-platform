@@ -16,7 +16,7 @@ from . import auth, chat, documents, equipment
 from .agent import run_agent
 from .auth import Principal, actor, admin
 from .config import ROOT, settings
-from .db import Audit, Conversation, Document, Equipment, Feedback, SessionLocal, session
+from .db import Audit, Document, Equipment, SessionLocal, session
 from .mcp_server import mcp_app
 from .mcp_server import router as mcp_router
 from .retrieval import retrieve
@@ -209,6 +209,7 @@ def stats(principal: Principal = Depends(admin), db: Session = Depends(session))
     def count(model) -> int:
         return db.scalar(select(func.count()).select_from(model).where(model.tenant == tenant)) or 0
 
+    activity = db.execute(text("SELECT * FROM public.fieldwork_workspace_assistant_counts()")).one()
     events = db.scalars(
         select(Audit).where(Audit.tenant == tenant).order_by(Audit.created_at.desc()).limit(30)
     )
@@ -218,8 +219,8 @@ def stats(principal: Principal = Depends(admin), db: Session = Depends(session))
         "processing": documents_by_status.get("processing", 0) + documents_by_status.get("queued", 0),
         "failed": documents_by_status.get("failed", 0),
         "equipment": count(Equipment),
-        "conversations": count(Conversation),
-        "feedback": count(Feedback),
+        "conversations": activity.conversations,
+        "feedback": activity.feedback,
         "audit": [{"action": event.action, "created_at": event.created_at} for event in events],
     }
 

@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import RedirectResponse
 
 from .config import settings
-from .db import Audit, Membership, SessionLocal, User, Workspace, session
+from .db import Audit, Membership, SessionLocal, User, Workspace, scope_request, session
 from .schemas import DemoInput
 
 cfg = settings()
@@ -104,6 +104,10 @@ def resolve_session(token: str | None, db: Session) -> Principal | None:
     return Principal(subject, tenant, granted_role, user.name)
 
 
+def bind_principal(db: Session, principal: Principal) -> None:
+    scope_request(db, tenant=principal.tenant, subject=principal.subject, role=principal.role)
+
+
 def actor(request: Request, db: Session = Depends(session)) -> Principal:
     try:
         principal = resolve_session(request.session.get("sid"), db)
@@ -111,6 +115,7 @@ def actor(request: Request, db: Session = Depends(session)) -> Principal:
         raise HTTPException(503, "Session service unavailable") from exc
     if principal is None:
         raise HTTPException(401, "Sign in to continue")
+    bind_principal(db, principal)
     rate_limit(f"user:{principal.tenant}:{principal.subject}", cfg.requests_per_minute)
     return principal
 

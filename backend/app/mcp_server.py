@@ -18,7 +18,7 @@ from redis.exceptions import RedisError
 from starlette.concurrency import run_in_threadpool
 
 from .agent import EquipmentToolInput, compare_versions, lookup_equipment, lookup_maintenance
-from .auth import Principal, actor, audit, rate_limit, redis, resolve_session
+from .auth import Principal, actor, audit, bind_principal, rate_limit, redis, resolve_session
 from .config import settings
 from .db import SessionLocal
 from .equipment import load_equipment
@@ -77,6 +77,7 @@ def issue_token(request: Request, principal: Principal = Depends(actor)):
     except RedisError as exc:
         raise HTTPException(503, "Session service unavailable") from exc
     with SessionLocal.begin() as store:
+        bind_principal(store, principal)
         audit(store, principal, "mcp.credential_created", "session")
     return {"access_token": token, "token_type": "Bearer", "expires_in": expires_in, "endpoint": endpoint}
 
@@ -115,6 +116,7 @@ def tool_session():
         if principal is None:
             raise PermissionError("MCP session expired or was revoked")
         rate_limit(f"user:{principal.tenant}:{principal.subject}", cfg.requests_per_minute)
+        bind_principal(store, principal)
         yield store, principal
 
 

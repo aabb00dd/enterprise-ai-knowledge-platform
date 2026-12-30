@@ -7,7 +7,7 @@ from botocore.response import StreamingBody
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.types import Receive, Scope, Send
@@ -48,18 +48,40 @@ def lookup(db: Session, principal: Principal, document_id: str) -> Document:
     return doc
 
 
-def enqueue(db: Session, doc: Document) -> None:
+def enqueue(doc: Document) -> None:
     generation = doc.index_id
     try:
         index_document.delay(doc.id, generation)
     except Exception as exc:
-        # Worker acceptance can be ambiguous. A stale delivery can only publish
-        # while its generation still matches a queued or processing row.
-        db.refresh(doc, with_for_update=True)
-        if doc.status == "queued" and doc.index_id == generation:
-            doc.status, doc.error = "failed", "The indexing queue could not be reached. Retry reindexing."
-            db.commit()
+        # Metadata remains queued so the periodic recovery task can republish it.
         logger.error("document_queue_error id=%s error_type=%s", doc.id, type(exc).__name__)
+
+
+def enforce_workspace_quota(db: Session, tenant: str, upload_bytes: int | None = None) -> None:
+    # Authenticated writes and explicit reindexes serialize quota checks per workspace.
+    db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(tenant, 0))))
+    criteria = Document.tenant == tenant
+    pending = func.count().filter(Document.status.in_(("queued", "processing")))
+    if upload_bytes is None:
+        in_flight = db.scalar(select(pending).where(criteria))
+    else:
+        legacy_size = cfg.max_upload_mb * 1024 * 1024
+        in_flight, count, used = db.execute(
+            select(
+                pending,
+                func.count(),
+                func.coalesce(func.sum(func.coalesce(Document.storage_bytes, legacy_size)), 0),
+            ).where(criteria)
+        ).one()
+        if (
+            count >= cfg.workspace_max_documents
+            or used + upload_bytes > cfg.workspace_max_storage_mb * 1024 * 1024
+        ):
+            raise HTTPException(409, "This workspace has reached its document storage quota")
+    if in_flight >= cfg.workspace_max_pending:
+        raise HTTPException(
+            429, "This workspace has reached its pending processing quota", headers={"Retry-After": "60"}
+        )
 
 
 @router.get("")
@@ -104,6 +126,7 @@ def upload(
         "application/octet-stream",
     }:
         raise HTTPException(415, "Only PDF uploads are supported")
+    enforce_workspace_quota(db, principal.tenant, len(data))
     document_id = uuid()
     key = f"{principal.tenant}/{document_id}.pdf"
     doc = Document(
@@ -118,6 +141,7 @@ def upload(
         requested_current=metadata.current,
         sha256=sha256(data).hexdigest(),
         object_key=key,
+        storage_bytes=len(data),
     )
     db.add(doc)
     try:
@@ -132,7 +156,7 @@ def upload(
         raise HTTPException(503, "Document storage is unavailable") from exc
     audit(db, principal, "document.upload", doc.id)
     db.commit()
-    enqueue(db, doc)
+    enqueue(doc)
     return summary(doc)
 
 
@@ -187,6 +211,7 @@ def download(document_id: str, principal: Principal = Depends(actor), db: Sessio
 
 @router.post("/{document_id}/reindex", status_code=202)
 def reindex(document_id: str, principal: Principal = Depends(admin), db: Session = Depends(session)):
+    enforce_workspace_quota(db, principal.tenant)
     doc = db.scalar(visible_documents(principal).where(Document.id == document_id).with_for_update())
     if doc is None:
         raise HTTPException(404, "Document not found")
@@ -194,10 +219,11 @@ def reindex(document_id: str, principal: Principal = Depends(admin), db: Session
         raise HTTPException(409, "Document indexing is already in progress")
     old_index = doc.index_id
     doc.index_id = uuid()
+    doc.job_touched_at = func.now()
     doc.status, doc.progress, doc.error = "queued", 0, None
     audit(db, principal, "document.reindex", doc.id)
     db.commit()
-    enqueue(db, doc)
+    enqueue(doc)
     try:
         purge_index.delay(principal.tenant, old_index)
     except Exception as exc:
@@ -219,6 +245,7 @@ def remove(document_id: str, principal: Principal = Depends(admin), db: Session 
         raise HTTPException(404, "Document not found")
     if doc.status != "deleting":
         doc.status = "deleting"
+        doc.job_touched_at = func.now()
         audit(db, principal, "document.delete", doc.id)
     db.commit()
     try:

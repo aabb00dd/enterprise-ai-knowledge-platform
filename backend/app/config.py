@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://knowledge:knowledge@localhost:5432/knowledge"
     redis_url: str = "redis://localhost:6379/0"
     qdrant_url: str = "http://localhost:6333"
+    qdrant_collection: str = Field(default="industrial_pages_v2", pattern=r"^[a-zA-Z0-9_-]+$")
     qdrant_api_key: SecretStr | None = None
     s3_endpoint_url: str = "http://localhost:9000"
     s3_access_key: str = ""
@@ -31,6 +32,9 @@ class Settings(BaseSettings):
     oidc_redirect_uri: str = ""
     requests_per_minute: int = Field(default=240, ge=10)
     max_upload_mb: int = Field(default=15, ge=1, le=50)
+    workspace_max_documents: int = Field(default=500, ge=1, le=10_000)
+    workspace_max_storage_mb: int = Field(default=2048, ge=1)
+    workspace_max_pending: int = Field(default=32, ge=1, le=200)
     max_pdf_pages: int = Field(default=200, ge=1, le=500)
     chunk_words: int = Field(default=180, ge=30, le=350)
     chunk_overlap: int = Field(default=35, ge=0, le=150)

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from .agent import compare_versions, run_agent
 from .answering import PROMPT_VERSION, answer, reconcile_maintenance
-from .auth import Principal, actor, audit, redis, resolve_session
+from .auth import Principal, actor, audit, bind_principal, redis, resolve_session
 from .config import settings
 from .db import Conversation, Document, Feedback, Message, SessionLocal, session
 from .generation import synthesize
@@ -107,6 +107,7 @@ def enforce_release_scope(
         principal.role,
     ):
         raise PermissionError("Session authority changed")
+    bind_principal(db, principal)
     required = current_ids | comparison_ids
     if not required:
         return
@@ -160,6 +161,7 @@ def chat(
                 },
             ) as workflow:
                 with SessionLocal() as store:
+                    bind_principal(store, principal)
                     tools = []
                     agent_result = {}
                     with observe("retrieval", "retriever") as span:
