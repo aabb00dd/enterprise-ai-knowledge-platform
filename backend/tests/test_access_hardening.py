@@ -120,6 +120,7 @@ def test_mcp_credential_uses_the_remaining_web_session_lifetime(monkeypatch):
     backend = Mock()
     backend.ttl.return_value = 32
     store = MagicMock()
+    store.begin.return_value.__enter__.return_value.info = {}
     monkeypatch.setattr(mcp_server, "redis", backend)
     monkeypatch.setattr(mcp_server, "SessionLocal", store)
 
@@ -186,17 +187,15 @@ def test_pdf_response_closes_storage_body_when_client_disconnects():
     assert storage.closed
 
 
-def test_enqueue_failure_does_not_replace_a_newer_generation(monkeypatch):
+def test_enqueue_failure_leaves_metadata_queued_for_recovery(monkeypatch):
     document = SimpleNamespace(id="document", index_id="old", status="queued", error=None)
-    store = Mock()
-    store.refresh.side_effect = lambda row, **_: setattr(row, "index_id", "new")
     index = Mock()
     index.delay.side_effect = ConnectionError("temporary queue failure")
     monkeypatch.setattr(documents, "index_document", index)
 
-    documents.enqueue(store, document)
+    documents.enqueue(document)
 
     index.delay.assert_called_once_with("document", "old")
     assert document.status == "queued"
     assert document.error is None
-    store.commit.assert_not_called()
+    assert document.index_id == "old"

@@ -103,3 +103,52 @@ def test_postgresql_roles_apply_scope_to_unfiltered_queries_and_pooled_connectio
             store.execute(delete(Membership).where(Membership.tenant.in_(tenants)))
             store.execute(delete(User).where(User.subject.in_(subjects)))
             store.execute(delete(Workspace).where(Workspace.id.in_(tenants)))
+
+
+def test_workspace_quota_serializes_concurrent_writes(monkeypatch):
+    from app.config import settings
+    from app.documents import enforce_workspace_quota
+    from fastapi import HTTPException
+
+    if not os.environ.get("API_BASE_URL"):
+        pytest.skip("Set API_BASE_URL to run tests against live dependencies")
+    tenant, subject = f"quota-{uuid()}", f"member-{uuid()}"
+    monkeypatch.setattr(settings(), "workspace_max_documents", 1)
+    with SessionLocal.begin() as store:
+        store.add(Workspace(id=tenant, name="Quota isolation test"))
+        store.add(User(subject=subject, name="Quota test administrator"))
+        store.flush()
+        store.add(Membership(tenant=tenant, subject=subject, role="admin"))
+
+    def upload(index):
+        try:
+            with SessionLocal.begin() as store:
+                scope_request(store, tenant=tenant, subject=subject, role="admin")
+                enforce_workspace_quota(store, tenant, 1024)
+                doc_id = uuid()
+                store.add(
+                    Document(
+                        id=doc_id,
+                        tenant=tenant,
+                        title=f"Quota fixture {index}",
+                        title_key=doc_id,
+                        version="1",
+                        visibility="workspace",
+                        object_key=doc_id,
+                        sha256=doc_id,
+                        storage_bytes=1024,
+                    )
+                )
+        except HTTPException as error:
+            return error.status_code
+        return 201
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            assert sorted(executor.map(upload, range(2))) == [201, 409]
+    finally:
+        with SessionLocal.begin() as store:
+            store.execute(delete(Document).where(Document.tenant == tenant))
+            store.execute(delete(Membership).where(Membership.tenant == tenant))
+            store.execute(delete(User).where(User.subject == subject))
+            store.execute(delete(Workspace).where(Workspace.id == tenant))

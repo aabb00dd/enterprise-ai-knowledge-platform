@@ -285,3 +285,41 @@ def test_scanned_pdf_is_indexed_and_cited_at_its_physical_page(live, make_scanne
     finally:
         assert admin.delete(f"/api/documents/{record}").status_code in {204, 404}
         wait_document(admin, record, "absent")
+
+
+def test_worker_recovers_a_stale_deletion(live):
+    from datetime import UTC, datetime, timedelta
+
+    from app.worker import recover_stale
+
+    login(live["admin"], "admin")
+    doc_id = str(uuid4())
+    with SessionLocal.begin() as store:
+        store.add(
+            Document(
+                id=doc_id,
+                tenant="demo-forge",
+                title="Stale deletion fixture",
+                title_key=doc_id,
+                version="1",
+                visibility="workspace",
+                status="deleting",
+                sha256=doc_id,
+                object_key=f"demo-forge/{doc_id}.pdf",
+                job_touched_at=datetime.now(UTC) - timedelta(minutes=21),
+            )
+        )
+    try:
+        assert recover_stale() >= 1
+        deadline = time.monotonic() + 40
+        while time.monotonic() < deadline:
+            with SessionLocal() as store:
+                if store.get(Document, doc_id) is None:
+                    return
+            time.sleep(0.5)
+        pytest.fail("Worker did not process the recovered deletion")
+    finally:
+        with SessionLocal.begin() as store:
+            doc = store.get(Document, doc_id)
+            if doc:
+                store.delete(doc)

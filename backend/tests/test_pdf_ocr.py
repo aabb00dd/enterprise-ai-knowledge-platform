@@ -90,3 +90,21 @@ def test_isolated_native_parser_extracts_ruled_tables_and_headings():
     assert text.count("Intake filter") == 1
     with pytest.raises(storage.UnsafeDocument, match="A PDF file is required"):
         parse_pdf(b"not a PDF")
+
+
+def test_parser_filter_discards_network_syscalls():
+    import subprocess
+    from pathlib import Path
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import socket; from app.pdf_process import deny_network; deny_network(); socket.socket()",
+        ],
+        env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])},
+        capture_output=True,
+        timeout=20,
+        check=False,
+    )
+    assert result.returncode != 0 and b"PermissionError" in result.stderr

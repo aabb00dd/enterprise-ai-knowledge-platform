@@ -160,6 +160,7 @@ def _docling_converter():
     options = PdfPipelineOptions(
         do_ocr=False,
         document_timeout=100,
+        artifacts_path=os.environ.get("DOCLING_ARTIFACTS_PATH"),
         accelerator_options=AcceleratorOptions(
             device=AcceleratorDevice.CPU, num_threads=cfg.inference_threads
         ),

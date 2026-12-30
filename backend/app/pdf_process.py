@@ -75,11 +75,39 @@ def parse_pdf(data: bytes) -> list[tuple[int, str]]:
     return [(number, text) for number, text in payload["pages"]]
 
 
+def deny_network() -> None:
+    import ctypes
+    import errno
+
+    seccomp = ctypes.CDLL("libseccomp.so.2")
+    seccomp.seccomp_init.argtypes = [ctypes.c_uint32]
+    seccomp.seccomp_init.restype = ctypes.c_void_p
+    seccomp.seccomp_syscall_resolve_name.argtypes = [ctypes.c_char_p]
+    seccomp.seccomp_rule_add.argtypes = [ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_uint]
+    seccomp.seccomp_load.argtypes = [ctypes.c_void_p]
+    seccomp.seccomp_release.argtypes = [ctypes.c_void_p]
+    context = seccomp.seccomp_init(0x7FFF0000)  # SCMP_ACT_ALLOW
+    if not context:
+        raise RuntimeError("Could not initialize the PDF parser syscall filter")
+    try:
+        reject = 0x00050000 | errno.EPERM  # SCMP_ACT_ERRNO
+        # No sockets are passed to the child. Disallow opening any, including through io_uring.
+        for syscall in (b"socket", b"socketpair", b"io_uring_setup", b"io_uring_enter", b"io_uring_register"):
+            number = seccomp.seccomp_syscall_resolve_name(syscall)
+            if number >= 0 and seccomp.seccomp_rule_add(context, reject, number, 0) != 0:
+                raise RuntimeError("Could not install a PDF parser syscall rule")
+        if seccomp.seccomp_load(context) != 0:
+            raise RuntimeError("Could not load the PDF parser syscall filter")
+    finally:
+        seccomp.seccomp_release(context)
+
+
 def main():
     import resource
 
     from .pdf import extract_pages
 
+    deny_network()
     memory = (4 if cfg.processor == "docling" else 1) * 1024**3
     resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
     resource.setrlimit(resource.RLIMIT_CPU, (240, 240))
