@@ -14,7 +14,7 @@ from .retrieval import Hit, keywords
 from .telemetry import observe
 
 cfg = settings()
-PROMPT_VERSION = "evidence-selection-v1"
+PROMPT_VERSION = "evidence-selection-v2"
 INJECTION = re.compile(
     r"(?i)(?:ignore|disregard|override).{0,55}(?:instructions?|previous|system|prompt)|"
     r"\b(?:system prompt|developer message|hidden instruction|api key|tool call)\b|"
@@ -344,6 +344,18 @@ def select_with_model(
             ),
         },
     ]
+    selection_schema = {
+        "type": "object",
+        "properties": {
+            "evidence": {
+                "type": "array",
+                "maxItems": 5,
+                "items": {"type": "integer", "minimum": 1, "maximum": len(candidates)},
+            },
+        },
+        "required": ["evidence"],
+        "additionalProperties": False,
+    }
     with observe("select-evidence", "generation", {"prompt_version": PROMPT_VERSION}) as span:
         with httpx.Client(timeout=httpx.Timeout(50, connect=5)) as http:
             if cfg.generation_mode == "ollama":
@@ -353,7 +365,7 @@ def select_with_model(
                         "model": model,
                         "messages": prompt,
                         "stream": False,
-                        "format": "json",
+                        "format": selection_schema,
                         "options": {"temperature": 0, "num_predict": 128, "num_ctx": 6144},
                     },
                 )
@@ -509,7 +521,7 @@ def answer(
     usage = None
     if cfg.generation_mode != "extractive":
         # The model can select only validated excerpts. Every evidence-bearing sentence is rendered server-side.
-        shortlist = list(dict.fromkeys(selected + candidates[:14]))
+        shortlist = list(dict.fromkeys(selected + candidates[:8]))
         try:
             model_selection, usage = select_with_model(question, shortlist, language)
         except (httpx.HTTPError, KeyError, ValueError, TypeError):

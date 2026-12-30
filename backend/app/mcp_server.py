@@ -2,7 +2,7 @@
 
 import secrets
 from contextlib import contextmanager
-from dataclasses import asdict
+from datetime import date
 from hashlib import sha256
 from time import time
 from urllib.parse import urlsplit
@@ -13,6 +13,7 @@ from mcp.server.auth.provider import AccessToken
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
 
 from .agent import EquipmentToolInput, compare_versions, lookup_equipment, lookup_maintenance
@@ -20,8 +21,8 @@ from .auth import Principal, actor, audit, rate_limit, redis, resolve_session
 from .config import settings
 from .db import SessionLocal
 from .equipment import load_equipment
-from .retrieval import retrieve
-from .schemas import ComparisonInput, EquipmentCode, Identifier, SearchInput
+from .retrieval import Hit, retrieve
+from .schemas import ComparisonInput, EquipmentCode, Identifier, Question, SearchInput
 
 cfg = settings()
 router = APIRouter(prefix="/mcp", tags=["MCP"])
@@ -104,38 +105,77 @@ def tool_session():
         yield store, principal
 
 
+class SearchResult(BaseModel):
+    hits: list[Hit]
+    retrieval_ms: float
+
+
+class EquipmentRecord(BaseModel):
+    code: str
+    name: str
+    description: str
+
+
+class EquipmentResult(BaseModel):
+    equipment: EquipmentRecord | None
+
+
+class MaintenanceRecord(BaseModel):
+    id: str
+    serviced_on: date
+    description: str
+
+
+class MaintenanceResult(BaseModel):
+    equipment: str | None
+    events: list[MaintenanceRecord]
+
+
+class ComparisonResult(BaseModel):
+    title: str
+    first_version: str
+    second_version: str
+    changes: list[str]
+    truncated: bool
+
+
 @mcp.tool()
-def document_search(query: str, equipment_code: EquipmentCode | None = None) -> dict:
+def document_search(query: Question, equipment_code: EquipmentCode | None = None) -> SearchResult:
     """Search authorized current document pages and return page-level references."""
     with tool_session() as (store, principal):
         args = SearchInput(query=query, equipment_code=equipment_code)
         hits, latency = retrieve(store, principal, args)
-        return {"hits": [asdict(hit) for hit in hits], "retrieval_ms": round(latency, 3)}
+        return SearchResult(hits=hits, retrieval_ms=round(latency, 3))
 
 
 @mcp.tool()
-def equipment_lookup(code: EquipmentCode) -> dict:
+def equipment_lookup(code: EquipmentCode) -> EquipmentResult:
     """Find an equipment record within the current workspace."""
     with tool_session() as (store, principal):
         record = lookup_equipment(store, principal, EquipmentToolInput(code=code))
-        return {"equipment": record}
+        return EquipmentResult(equipment=EquipmentRecord.model_validate(record) if record else None)
 
 
 @mcp.tool()
-def maintenance_history(code: EquipmentCode) -> dict:
+def maintenance_history(code: EquipmentCode) -> MaintenanceResult:
     """Return up to ten recent maintenance events for authorized equipment."""
     with tool_session() as (store, principal):
         request = EquipmentToolInput(code=code)
         if load_equipment(store, principal, request.code) is None:
-            return {"equipment": None, "events": []}
-        return {"equipment": request.code, "events": lookup_maintenance(store, principal, request)}
+            return MaintenanceResult(equipment=None, events=[])
+        events = [
+            MaintenanceRecord.model_validate(row) for row in lookup_maintenance(store, principal, request)
+        ]
+        return MaintenanceResult(equipment=request.code, events=events)
 
 
 @mcp.tool()
-def document_comparison(first: Identifier, second: Identifier) -> dict:
+def document_comparison(first: Identifier, second: Identifier) -> ComparisonResult:
     """Compare two authorized revisions of the same document without modifying them."""
     with tool_session() as (store, principal):
-        return compare_versions(store, principal, ComparisonInput(first=first, second=second))
+        return ComparisonResult.model_validate(
+            compare_versions(store, principal, ComparisonInput(first=first, second=second))
+        )
 
 
 mcp_app = mcp.streamable_http_app()
