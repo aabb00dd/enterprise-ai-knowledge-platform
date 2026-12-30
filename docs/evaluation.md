@@ -109,3 +109,68 @@ BM25 returned the relevant page first more consistently on this narrow fixture c
 ## Limitations
 
 The corpus is small and uses repeated document structures. The source set favors concise, searchable PDFs over noisy scans, tables and real operational terminology. Equivalent translations may be penalized when they differ from the preferred annotated page. Held-out equipment families have distinct records, but they share document styles and question templates with development assets. A sample of held-out fixtures was visible during integration design. The held-out run happened after the implementation was frozen, and its measured results were not used for tuning. An entirely sealed question set would give stronger evidence. The benchmark estimates behavior under this fixture design. An independent industrial test set and human review remain necessary for generalization claims.
+
+## Stress suite and answer modes
+
+The 170-question suite and its 51-question held-out baseline remain unchanged. The separate stress suite adds 24 questions across 24 PDFs and nine equipment families. Eight questions are for development and 16 are held out. The published manifest freezes corpus and question digests. Development and held-out equipment families are disjoint. The labels are available for reproduction, so this is a frozen public test split. A future blind release should have a third party retain its labels.
+
+The stress cases include competing equipment codes, similar documents, ambiguous wording, Swedish questions, multi-document and numerical reasoning, outdated and conflicting manuals, unauthorized access and injected document instructions. No retrieval or prompt tuning used the held-out results below.
+
+```sh
+uv run --no-sync python -m evaluation.seed --suite stress
+uv run --no-sync python -m evaluation.benchmark --suite stress --split heldout --chat \
+  --answer-mode extractive --output evaluation/results/stress-extractive.json
+uv run --no-sync python -m evaluation.benchmark --suite stress --split heldout --chat \
+  --answer-mode generative --expect-generation ollama --sample 8 --stratify \
+  --checkpoint .local/stress-generative-checkpoint.json \
+  --output evaluation/results/stress-generative-sample.json
+uv run --no-sync python -m evaluation.compare_modes \
+  --extractive evaluation/results/stress-extractive.json \
+  --generative evaluation/results/stress-generative-sample.json \
+  --output evaluation/results/stress-answer-modes.json
+```
+
+| Strategy | Recall@5 | MRR@5 | NDCG@5 | Answer correctness | Citation accuracy | Refusal accuracy | Answer P95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Qdrant sparse (`bm25`) | 100% | 1.00 | 0.985 | 50.0% | 60% | 50% | 638 ms |
+| Dense | 100% | 0.90 | 0.928 | 50.0% | 60% | 50% | 1,165 ms |
+| Hybrid | 100% | 0.95 | 0.969 | 50.0% | 60% | 50% | 1,132 ms |
+| Rerank | 95% | 1.00 | 0.961 | 56.3% | 60% | 66.7% | 10,319 ms |
+| Rewrite | 100% | 0.95 | 0.969 | 50.0% | 60% | 50% | 1,769 ms |
+| Agent | 95% | 1.00 | 0.961 | 56.3% | 60% | 66.7% | 10,237 ms |
+
+These are 96 live extractive runs across 16 questions. All strategies passed the sampled permission and injection checks. Citation accuracy compares cited pages with labeled relevant pages, and the published answer checks use fixture-specific required phrases. The high recall and lower answer scores show where better passage selection and refusals matter. This synthetic stress suite does not establish accuracy on unseen equipment or malicious inputs. [Extractive aggregates](../evaluation/results/stress-extractive.json) · [Per-case evidence](../evaluation/results/stress-extractive-cases.jsonl)
+
+The eight-question matched subset produced 48 explicit generation requests. Twelve returned genuine Ollama synthesis, 26 used the deterministic path, and ten used the extractive answer after validation rejected synthesis. Each strategy generated two of eight answers. Paired correctness was 37.5% for sparse, dense, hybrid and rewrite, and 50% for rerank and agent in both requested modes. Paired citation accuracy was 40% for every strategy. Generation-request P95 ranged from 2.1 to 35.8 seconds and varies with cross-strategy cache reuse. The five recorded provider calls used 491 tokens in total, including two rejected outputs. Cached outputs and deterministic paths incur no new model request. Local provider charges for the recorded calls were $0. Electricity and machine cost were outside the measurement. [Paired metrics](../evaluation/results/stress-answer-modes.json) · [Generative aggregates](../evaluation/results/stress-generative-sample.json)
+
+![Measured correctness, P95 latency, and model usage in the paired stress run](screenshots/stress-answer-modes.png)
+
+The local Qwen2.5 0.5B judge returned **0.50 RAGAS Faithfulness in both modes** on one matched question. The generated sample took 137.6 seconds and 266 judge tokens. The extractive sample took 204.7 seconds and 291 judge tokens. In a manual spot check both answers named the holding area in the cited passage. The limited judge result is a single-pair observation. The first legacy case reached its deadline and remains recorded separately. Broad semantic faithfulness and answer relevancy still need a larger calibrated judge sample. [Generative judge result](../evaluation/results/ragas-generative-sample.json) · [Extractive judge result](../evaluation/results/ragas-extractive-sample.json) · [Selected answer and evidence](../evaluation/results/ragas-generative-input.jsonl) · [Timed-out attempt](evidence/ragas-initial-timeout.json)
+
+
+On the 12 matched executions in which both modes answered an answerable question, mean question-to-answer cosine similarity was 0.607 for extractive and 0.374 for generation requests. Mean reference-to-answer cosine was 0.555 and 0.696 respectively. This small-sample relevancy proxy uses the pinned multilingual retriever embeddings. It may reward repeated question wording and does not establish semantic entailment. [Similarity method and measured cases](../evaluation/results/stress-relevancy.json)
+
+```sh
+PYTHONPATH=backend uv run --no-sync python -m evaluation.relevancy \
+  --extractive evaluation/results/stress-extractive.json \
+  --generative evaluation/results/stress-generative-sample.json \
+  --output evaluation/results/stress-relevancy.json
+```
+
+### Public industrial manual excerpts
+
+The supplemental suite runs in a separate workspace and uses checksum-pinned US government material. The downloader strips links and annotations when copying selected pages. The OSHA inspection page is rasterized before upload so the worker must use OCR. Text, tables and citations retain the page number within the uploaded excerpt. The original source pages are listed below. The NIOSH publication states that it is in the public domain. The OSHA booklet is a US Department of Labor publication authored by the federal agency. Reproduction here is limited to excerpts fetched from the publishers. [OSHA 3120](https://www.osha.gov/sites/default/files/publications/osha3120.pdf) · [NIOSH 2009–113](https://www.cdc.gov/niosh/docs/2009-113/pdfs/2009-113.pdf)
+
+| Excerpt | Source PDF pages |
+| --- | --- |
+| OSHA energy control procedures | 13–14 |
+| OSHA inspection requirements scan | 12 |
+| NIOSH student manual tables | 15, 28 |
+
+```sh
+uv run --no-sync python -m evaluation.public_manuals
+uv run --no-sync python -m evaluation.benchmark --suite manuals --split heldout --chat \
+  --answer-mode extractive --output evaluation/results/manuals-extractive.json
+```
+
+The supplemental run executed **30 extractive answers** across five held-out questions and six strategies. Every strategy reached 100% Recall@5, 20% fixture correctness and 25% citation accuracy. The answer path frequently failed to use the retrieved manual evidence, especially across documents and for paraphrased or Swedish formulations. The small public corpus is a reproducible quality check. [Public manual aggregates](../evaluation/results/manuals-extractive.json) · [Per-case evidence](../evaluation/results/manuals-extractive-cases.jsonl)

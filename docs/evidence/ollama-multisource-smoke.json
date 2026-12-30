@@ -1,0 +1,28 @@
+{
+  "question": "What is the replacement filter part and how often should filters be inspected on VA-806?",
+  "answer": "The replacement filter part for the VA-806 production filter cartridge is the NC-48. Filters should be inspected every 38 days. [1] [2]",
+  "status": "answered",
+  "answer_mode": "generative",
+  "generation_status": "generated",
+  "usage": {
+    "input_tokens": 102,
+    "output_tokens": 32,
+    "total_tokens": 134,
+    "cost_usd": 0.0
+  },
+  "latency_ms": 67923.54,
+  "citations": [
+    {
+      "title": "North Cart Parts Card",
+      "version": "2.0",
+      "page": 1,
+      "excerpt": "VA-806 production filter cartridge is part NC-48."
+    },
+    {
+      "title": "North Cart Inspection Standard",
+      "version": "2.0",
+      "page": 2,
+      "excerpt": "VA-806 standard filter inspection interval during staffed production is 38 days."
+    }
+  ]
+}

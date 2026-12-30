@@ -46,7 +46,7 @@ stateDiagram-v2
 ```mermaid
 flowchart TD
   Q["Question and authenticated membership"] --> S["Authorized ready document generations in PostgreSQL"]
-  S --> B["BM25 over authorized chunks"]
+  S --> B["Qdrant sparse vectors with indexed filters"]
   S --> D["Qdrant filtered by workspace and generation"]
   B --> R["Reciprocal rank fusion"]
   D --> R
@@ -55,9 +55,9 @@ flowchart TD
   P --> A["Answer, evidence warning, or refusal"]
 ```
 
-Sparse retrieval uses BM25 over an authorized working set because the benchmark is deliberately small. Dense retrieval passes workspace and allowed generation filters to Qdrant before vector scoring. The application resolves returned IDs against the same authorized PostgreSQL chunks. Strategies include reciprocal rank fusion, controlled English and Swedish query expansion, and cross-encoder reranking. Candidates collapse to physical page locations before answer construction. Configuration controls chunk length and overlap. Models are downloaded by revision in safetensors format. [Embedding model](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2) · [Cross-encoder](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1)
+Qdrant stores named dense and sparse vectors and keyword indexes for workspace, document ID, index generation, visibility and equipment metadata. The `bm25` API strategy retains its original name and uses a BM25-style term-frequency and length normalization. Corpus-wide inverse document frequency is omitted to avoid scores that depend on other workspaces. The migration reuses existing dense vectors and fills missing vectors in batches. PostgreSQL supplies authorized active generations on each request. Qdrant receives tenant and generation filters before scoring, and PostgreSQL resolves only the bounded returned candidates under row-level policies. The 15-second ranking cache includes the workspace, access category and authorized generations. Candidates collapse to physical page locations before answer construction. [Ingestion and chunking](ingestion.md)
 
-The default mode selects and quotes relevant evidence. Local Ollama and optional OpenAI-compatible hosting can select evidence indices. An output validator checks indices and overlap with the deterministic coverage gate. The server alone renders excerpts and assigns citation numbers. Arithmetic uses validated decimal operands from retrieved evidence. Conflict detection compares normalized numeric assertions across current sources and explicitly reports disagreements. The browser receives NDJSON after answer validation and can open the citation's physical page through an independently authorized endpoint.
+Extractive mode quotes selected evidence. Generative mode supplies the selected excerpts to Ollama or an HTTPS OpenAI-compatible endpoint for synthesis. The validator checks evidence coverage, numeric quantities, equipment identifiers and incompatibilities before publication. The server assigns citation numbers and rechecks session and document authority before provider use and again before committing the answer. Arithmetic uses validated decimal operands. Conflict detection reports comparable disagreements across current sources. The browser receives NDJSON after answer validation and can open the citation's physical page through an independently authorized endpoint.
 
 ## Agent execution
 

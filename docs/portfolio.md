@@ -4,16 +4,16 @@
 
 **Fieldwork · Industrial Knowledge Assistant**
 
-- Built a FastAPI and React workspace for equipment manuals and maintenance records, with asynchronous PDF ingestion, document versioning and page-level citations.
-- Implemented and evaluated BM25, multilingual Qdrant retrieval, reciprocal rank fusion, query expansion and cross-encoder reranking on a labeled English and Swedish synthetic corpus.
-- Orchestrated authorized equipment and maintenance lookups in LangGraph and verified workspace isolation, document permissions and read-only MCP tools.
+- Built a FastAPI and React workspace for equipment manuals and maintenance records, with asynchronous English and Swedish OCR, versioning and physical-page citations.
+- Migrated lexical and multilingual dense retrieval to Qdrant, reducing P95 lexical search from 682 to 143 ms in a 48-request concurrent test.
+- Verified PostgreSQL row-level tenant isolation and read-only MCP tools, and ran bilingual evidence retrieval with LangGraph and cited Ollama synthesis.
 - Tested the upload-to-answer journey against PostgreSQL, Redis, Celery, Qdrant and S3-compatible storage, with automated API and browser checks.
 
 ## LinkedIn project description
 
 I built Fieldwork, an industrial knowledge assistant for searching equipment manuals and maintenance records. A user can ask about a machine, check its documented maintenance recommendations against the latest service record, and open the exact pages behind the answer.
 
-The stack uses FastAPI, React, PostgreSQL and Qdrant. The retrieval evaluation compares six approaches on a 170-question English and Swedish synthetic dataset with a separate held-out split. The application enforces workspace and document permissions before retrieving evidence or invoking read-only agent tools. The repository includes reproducible fixtures, evaluation scripts, automated tests and screenshots from the running app.
+The stack uses FastAPI, React, PostgreSQL and Qdrant. The retrieval evaluation compares six approaches on a 170-question English and Swedish synthetic dataset with a separate held-out split. Fieldwork enforces database row-level and document permissions before retrieval and read-only agent tools. A separate stress benchmark compares the extractive and local Ollama paths and exposes evidence and language limitations. The repository includes reproducible fixtures, evaluation scripts, automated tests and screenshots from the running app.
 
 ## Case study
 
@@ -23,15 +23,15 @@ Industrial support teams often split equipment information across manual revisio
 
 ### Implementation
 
-I adapted reciprocal rank fusion from the BTH coursework project I coauthored with Casper Aborres. The independent platform replaces the coursework's in-process index with Qdrant and a PostgreSQL metadata layer. Celery processes PDFs asynchronously, and the React interface exposes indexing status, current and archived revisions, and evidence inspection. A bounded LangGraph workflow retrieves authorized passages and equipment records. The answer layer quotes source text and assigns citations on the server.
+I adapted reciprocal rank fusion from the BTH coursework project I coauthored with Casper Aborres. The independent platform replaces the coursework's in-process index with Qdrant and a PostgreSQL metadata layer. Celery processes PDFs asynchronously, and the React interface exposes indexing status, current and archived revisions, and evidence inspection. A bounded LangGraph workflow retrieves authorized passages and equipment records. The answer layer quotes source evidence or requests local Ollama synthesis. The server validates the output and assigns page citations.
 
 ### Verification
 
-The verification joins infrastructure, retrieval and user experience. It exercises an actual PDF upload and vector index, compares versions, checks direct and retrieval permissions, verifies references in a live conversation and tests revocation of a separate MCP credential on sign-out. The held-out benchmark measured 306 answer streams across six retrieval paths. All paths reached 100% Recall@5 on the synthetic corpus, with mean retrieval of 7.2 ms for BM25 and 32.6 ms for hybrid. See the [measured evaluation](evaluation.md), [test results](verification.md) and [application screenshots](screenshots/).
+The verification joins infrastructure, retrieval and user experience. It exercises an actual PDF upload and vector index, compares versions, checks direct and retrieval permissions, verifies references in a live conversation and tests revocation of a separate MCP credential on sign-out. The original held-out suite measured 306 streams. A harder suite measured 96 extractive responses and 48 paired generation requests across six strategies. The paired run served 12 genuine Ollama answers and exposed limits in answer correctness and citation coverage despite high retrieval recall. See the [measured evaluation](evaluation.md), [test results](verification.md) and [application screenshots](screenshots/).
 
 ### Next engineering step
 
-Evaluate the same workflow with a separately labeled industrial corpus and domain reviewers. Focus on ambiguous revisions, low-quality PDFs, multilingual wording and multi-document conditions where lexical matching is weak.
+The supplemental public corpus includes an OSHA scan and NIOSH table pages. A larger externally labeled industrial corpus and domain reviewers are needed to measure evidence coverage and semantic grounding across more equipment and document formats.
 
 ## Demonstrated skills
 

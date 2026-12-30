@@ -1,11 +1,11 @@
 # PDF ingestion and optical character recognition
 
-The worker validates each uploaded PDF before indexing. PyMuPDF extracts selectable text. Image-only pages and pages with a short text overlay over a dominant image use local Tesseract recognition. Mixed documents preserve their original physical page numbers throughout extraction, retrieval and citations. When recognition and a short selectable text overlay differ, both are retained.
+The worker sends each upload to a short-lived Linux parser process before indexing. The parser inherits an allowlist of settings, receives the PDF through a pipe, denies socket creation with seccomp and applies memory, CPU, file and wall-clock limits. PyMuPDF extracts selectable text, infers headings from typography and preserves supported ruled tables as grouped rows. Chunking keeps section headings and repeats table headers when a table spans chunks. Image-only pages and pages with a short text overlay over a dominant image use local Tesseract recognition. Mixed documents preserve their original physical page numbers throughout extraction, retrieval and citations. When recognition and a short selectable text overlay differ, both are retained.
 
 The Compose image includes Tesseract and the English and Swedish language packs. On a Debian or Ubuntu host running the worker outside Compose, install the same packages.
 
 ```sh
-sudo apt-get install tesseract-ocr tesseract-ocr-eng tesseract-ocr-swe
+sudo apt-get install libseccomp2 tesseract-ocr tesseract-ocr-eng tesseract-ocr-swe
 tesseract --list-langs
 ```
 
@@ -15,12 +15,16 @@ OCR rasterizes a bounded grayscale page and sends it to the Tesseract executable
 
 ## Optional Docling layout extraction
 
-Set `INCLUDE_DOCLING=true` when building the Compose image and `PROCESSOR=docling` in the worker environment. The optional profile reuses a CPU layout converter between jobs. It invokes Docling on selectable-text pages and routes scanned pages through the same bounded Tesseract path as the default profile. It maps Docling page positions back to physical source pages, including after scanned pages are omitted from the layout pass. Docling can download public layout and table weights on first use. Its local artifacts can be reused with the same model cache and `HF_HUB_OFFLINE=1`.
+Set `INCLUDE_DOCLING=true` when building the Compose image and `PROCESSOR=docling` for the worker. Warm the layout dependencies in the model volume before starting the offline parser.
 
 ```sh
-uv sync --locked --extra docling
-TEST_DOCLING=1 uv run --no-sync pytest -q backend/tests/test_pdf_ocr.py -k docling_layout
+docker compose build worker
+docker compose run --rm --no-deps worker docling-tools models download -o /models/docling-artifacts
+# Set DOCLING_ARTIFACTS_PATH=/models/docling-artifacts in .env
+docker compose up -d --force-recreate worker
 ```
+
+The parser invokes the CPU Docling layout converter on selectable-text pages and routes scanned pages through Tesseract. It maps Docling page positions back to physical source pages. Scanned pages provide OCR text and physical citations. Visual-language interpretation and general scanned table reconstruction remain outside the verified scope.
 
 A real four-page PDF smoke test checked two native pages around English and Swedish image-only scans and exercised both engines. It used the cached CPU Docling models and measured 40.6 seconds in the verification environment. [Recorded mixed-page smoke evidence](evidence/docling-ocr-smoke.json)
 

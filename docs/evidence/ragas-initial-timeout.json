@@ -1,0 +1,33 @@
+{
+  "metric": "RAGAS Faithfulness on cited excerpts",
+  "judge_profile": "compact-ollama-v1",
+  "model": "qwen2.5:0.5b",
+  "cases_sha256": "1b5b507019653da72a4ba1b6fd87b5f69f04f97cae31a7388404c655818f6387",
+  "answer_mode_filter": null,
+  "completed": true,
+  "case_timeout_s": 240,
+  "run_timeout_s": 250,
+  "limit_per_strategy": 1,
+  "strategies": [
+    {
+      "strategy": "hybrid",
+      "eligible": 1,
+      "by_case": [
+        {
+          "id": "M-246-052",
+          "answer_mode": null,
+          "score": null,
+          "status": "timeout",
+          "elapsed_ms": 240563.595,
+          "input_tokens": 114,
+          "output_tokens": 40,
+          "total_tokens": 154
+        }
+      ],
+      "attempted": 1,
+      "scored": 0,
+      "mean_faithfulness": null,
+      "reused_identical_scores": 0
+    }
+  ]
+}

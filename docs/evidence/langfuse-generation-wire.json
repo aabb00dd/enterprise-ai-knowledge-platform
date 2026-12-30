@@ -1,0 +1,42 @@
+{
+  "verification": "Live Ollama generation and Langfuse SDK OTLP wire export to a local capture endpoint",
+  "usage": {
+    "input_tokens": 78,
+    "output_tokens": 4,
+    "total_tokens": 82,
+    "cost_usd": 0.0
+  },
+  "duration_ms": 29919.632,
+  "observations": [
+    {
+      "name": "retrieval",
+      "has_parent": true,
+      "attributes": {}
+    },
+    {
+      "name": "answer.validate",
+      "has_parent": true,
+      "attributes": {
+        "langfuse.observation.metadata.prompt_version": "grounded-synthesis-v1"
+      }
+    },
+    {
+      "name": "synthesize-answer",
+      "has_parent": true,
+      "attributes": {
+        "langfuse.observation.metadata.prompt_version": "grounded-synthesis-v1",
+        "langfuse.observation.model.name": "qwen2.5:0.5b",
+        "langfuse.observation.usage_details": "{\"input\": 78, \"output\": 4}",
+        "langfuse.observation.cost_details": "{\"total\": 0.0}",
+        "langfuse.observation.metadata.latency_ms": "28098.813"
+      }
+    },
+    {
+      "name": "assistant.query",
+      "has_parent": false,
+      "attributes": {
+        "langfuse.observation.metadata.prompt_version": "grounded-synthesis-v1"
+      }
+    }
+  ]
+}

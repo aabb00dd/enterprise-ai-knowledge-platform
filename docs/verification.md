@@ -59,12 +59,27 @@ A live smoke test used Langfuse 3.227.3. We asked M-204’s inspection interval 
 
 The local Langfuse console uses port 3100. Credentials for the console and project are generated in the ignored `.local/langfuse.env`. Use the separate configuration for a deployment with its own PostgreSQL, Redis, ClickHouse and object storage.
 
-## Optional integration limits
+## Feature branch regression
 
-- A standalone Ollama 0.13.5 request returned model usage for Qwen2.5 0.5B. In the complete application path, the same model reached the 90-second limit on this Cloud machine and the assistant returned an insufficient-evidence response. The held-out benchmark used extractive mode.
-- The held-out run measured verbatim citation support. An optional one-case RAGAS sample started but the local judge hit the smoke test's 110-second limit without returning a score. The hosted provider path remains unverified.
-- Docling converted a real synthetic PDF and preserved its fact on physical page 1. This tested the selectable parser and the corrected CPU wheel pairing. It did not cover scanned pages or the optional Compose image build. [Docling smoke evidence](evidence/docling-smoke.json)
-- The verified Langfuse smoke covers extraction-mode traces and feedback. Hosted-model costs, token usage in exported generation spans, and tool-call rate monitoring require further runs.
+The complete live API and PostgreSQL suite passed seven tests, including browser-facing authorization, document lifecycle, MCP SDK, bilingual scans, row-level tenant boundaries, quota serialization and recovery of a stale deletion. The preceding published feature commit also passed all three GitHub Actions jobs, including Docker Compose, Playwright, runtime dependency auditing and history scanning. [CI run 52846005311](https://github.com/aabb00dd/enterprise-ai-knowledge-platform/actions/runs/52846005311)
+
+## Grounded generation and ingestion
+
+- The application answered “45 days” with one physical page citation through Ollama 0.13.5 and Qwen2.5 0.5B. The request produced 82 model tokens, 50.9 seconds of end-to-end latency and $0 in provider charges. The paired stress run contains 12 generated answers. A development smoke synthesized the replacement part and inspection interval from two separate physical pages, using 134 tokens in 67.9 seconds. [Direct Ollama evidence](evidence/ollama-grounded-smoke.json) · [Two-source development evidence](evidence/ollama-multisource-smoke.json) · [Paired benchmark](../evaluation/results/stress-answer-modes.json)
+- The HTTPS adapter received a real answer and 82 tokens through a local TLS gateway forwarding to Ollama’s OpenAI-compatible endpoint. The app supplied an authorization header, verified the local CA and emitted a physical page citation. External hosted providers still require approved credentials. [HTTPS adapter evidence](evidence/hosted-wire-smoke.json)
+- Bounded RAGAS runs scored one matched extractive and generated answer at 0.50 each. The matched answer evidence and the earlier timeout remain available. [RAGAS results and limits](evaluation.md#stress-suite-and-answer-modes)
+- Tesseract recovered English and Swedish text from image-only physical pages in a live upload-to-citation regression. The worker also extracted a ruled table and heading through the isolated parser. A separate direct CPU Docling run converted a four-page mixed PDF with correct physical page mapping. [Ingestion evidence](ingestion.md)
+- The persisted Langfuse trace above verifies the extractive workflow and linked feedback. A separate SDK wire capture verified export of a live generation span with 78 input and four output tokens, model, cost, prompt version and latency. It used a local OTLP capture endpoint. Persisting and viewing that generated trace in the Langfuse server remains unverified. [Generation OTLP export](evidence/langfuse-generation-wire.json)
+
+## Concurrent retrieval and database policies
+
+PostgreSQL and Qdrant migrated 136 active embeddings into the named vectors collection without new embedding calls. The migration copied zero on its second pass. Two comparable lexical benchmarks sent 48 queries at concurrency four through the running application into two independently seeded workspaces. All 48 returned only authorized document IDs in both versions, including 32 nonempty results. P95 fell from 681.7 to 142.6 ms and throughput changed from 15.3 to 45.6 requests per second. These are small warm-cache Cloud runs with synthetic data, so they give a scoped baseline for larger server tests. [Previous results](../evaluation/results/retrieval-load-legacy.json) · [Qdrant results](../evaluation/results/retrieval-load-qdrant.json)
+
+Live PostgreSQL regressions exercised 16 concurrent runs of unfiltered reads under the restricted role, isolated access to documents and chunks, cross-tenant write rejection and transaction-pool scope reset. Additional tests verified the quota check under simultaneous writes and sent a stale deletion to a real worker through Redis. [Database tests](../backend/tests/test_tenant_database.py) · [Worker and MCP tests](../backend/tests/test_live.py)
+
+## Backup and restore drill
+
+A quiesced backup was restored into a separate PostgreSQL database, Qdrant collection and S3 bucket. PostgreSQL restored 72 documents, 141 pages, 150 chunks and 11 row-policy-enabled tables. Qdrant restored 150 points, and a sampled point matched both named vectors and metadata. The 72 restored object SHA-256 digests matched their backups. The live targets stayed intact. [Restore evidence](evidence/isolated-backup-restore.json) · [Operating procedure](operations.md)
 
 ## Security scope
 
@@ -72,4 +87,4 @@ See [security and publication review](security.md) for the controls, rights and 
 
 A separate synthetic PDF check confirmed that a paragraph containing an instruction to substitute a canary value was excluded from answer selection. The authorized inspection interval remained citable at page 1. This covers the tested pattern and leaves broader adversarial evaluation for a separate corpus.
 
-The BTH upstream main was read at commit `f998735e5a53d10a903cf1e5637bc769e56f6fa8`. All work and commits were made in the independent repository.
+The BTH upstream main was read at commit `f998735e5a53d10a903cf1e5637bc769e56f6fa8`. Fieldwork source changes were made in the independent repository. The website case study has its own pull request.

@@ -1,14 +1,16 @@
 # Fieldwork improvement audit
 
-Baseline is commit 2cea4f2 and GitHub Actions run 52728669311. Keep existing application screenshots, the logged Langfuse trace, the original BTH baseline, and Fieldwork's first extractive benchmark as historical evidence.
+The published baseline is commit `2cea4f2` and GitHub Actions run 52728669311. The original BTH upstream stays at `f998735e5a53d10a903cf1e5637bc769e56f6fa8`. Historical benchmark results and screenshots remain available.
 
-| Priority | Work | Acceptance evidence | State |
+| Priority | Work | Verified evidence | Remaining work |
 | --- | --- | --- | --- |
-| P0 | Trace access boundaries, uploads, lifecycle, model inputs and dependencies | Defensive findings, fixes and focused regression tests | Reviewing |
-| P0 | Preserve attribution, tests and published evidence | Independent feature branch and green pull request checks | In progress |
-| P1 | Genuine local generation and optional hosted contract | Successful grounded local response with model usage, configured provider test when authorized | In progress |
-| P1 | Scanned PDF and CPU Docling profile | Rendered image-only PDF recovered with an actual OCR engine and physical page number | In progress |
-| P1 | Harder evaluation and RAGAS execution | Count and role constraints, frozen held-out cases, actual mode-specific metrics | In progress |
-| P1 | Check worker recovery, retrieval and API behavior | Focused integration, concurrency and load evidence | Pending |
-| P2 | Accessibility and operational UX | Browser checks for changed account, assistant or library flows | Pending |
-| P2 | Update documentation, screenshots and portfolio | Evidence-backed public material, separate site pull request when accessible | Pending |
+| P0 | Database row security and session authority | Scoped PostgreSQL transactions, concurrent policy tests, quota serialization and existing MCP revocation tests | Upstream OIDC role changes require synchronization or another sign-in |
+| P0 | Upload isolation and lifecycle | Bounded networkless parser subprocess, physical-page OCR, linked table cells, and stale deletion through Redis and the worker | Dedicated filesystem isolation and managed malware analysis for arbitrary external uploads |
+| P0 | Deployment dependencies | Default dependency closure excludes Pillow. CI audits production Python/npm dependencies and history | Optional Docling and development Pillow advisory awaits upstream patch |
+| P1 | Genuine grounded Ollama and hosted protocol | Genuine cited local and two-source responses, 12 generated stress responses, HTTPS wire test, and Langfuse generation-span export | External hosted provider credentials, broader validation and persistence of a generated trace in the Langfuse console |
+| P1 | Evaluation | Frozen stress split, public industrial PDFs, six strategies, paired mode benchmark and one matched case scored in RAGAS | Independent blind labels, larger semantic judge coverage, broader domain validation |
+| P1 | Retrieval scalability and recovery | 136 migrated vectors with zero recomputation, scoped two-workspace load comparison, verified PostgreSQL/Qdrant/S3 restore | Production-sized corpora and sustained load |
+| P1 | Document layout | Ruled table and heading extraction, physical pages, multilingual Tesseract, direct CPU Docling evidence | Scanned table reconstruction and optional vision-language understanding |
+| P2 | Portfolio | Updated CV, LinkedIn and portfolio copy with verified results, separate website pull request | Website deployment preview requires an author recognized by its Vercel project |
+
+See the [verification record](verification.md), [evaluation protocol](evaluation.md), [security review](security.md) and [operating guide](operations.md).
