@@ -13,6 +13,7 @@ from time import monotonic
 import pymupdf
 
 from .config import Settings, settings
+from .scan_tables import ocr_layout, prepare_grid
 
 # The parser subprocess has no need for the application's configuration file.
 cfg = Settings(_env_file=None) if os.environ.get("FIELDWORK_PDF_CHILD") == "1" else settings()
@@ -75,7 +76,7 @@ def _looks_scanned(page: pymupdf.Page, native_text: str) -> bool:
     )
 
 
-def _rasterize_ocr_page(page: pymupdf.Page) -> bytes:
+def _rasterize_ocr_page(page: pymupdf.Page) -> pymupdf.Pixmap:
     width, height = page.rect.width, page.rect.height
     if not all(isfinite(size) and size > 0 for size in (width, height)):
         raise UnsafeDocument("The PDF contains an invalid page size")
@@ -87,7 +88,7 @@ def _rasterize_ocr_page(page: pymupdf.Page) -> bytes:
     )
     return page.get_pixmap(
         matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csGRAY, alpha=False, annots=False
-    ).tobytes("png")
+    )
 
 
 def _ocr_pdf_pages(document: pymupdf.Document, page_numbers: list[int]) -> dict[int, str]:
@@ -124,6 +125,12 @@ def _ocr_pdf_pages(document: pymupdf.Document, page_numbers: list[int]) -> dict[
     recognized = {}
     for number in page_numbers:
         raster = _rasterize_ocr_page(document[number])
+        clean, grid = prepare_grid(raster.samples, raster.width, raster.height)
+        if clean is not None:
+            raster = pymupdf.Pixmap(pymupdf.csGRAY, raster.width, raster.height, clean, False)
+        command = [executable, "stdin", "stdout", "-l", cfg.ocr_languages, "-c", "tessedit_create_tsv=1"]
+        if clean is not None:
+            command.extend(("--psm", "11"))
         timeout = min(OCR_PAGE_TIMEOUT_SECONDS, deadline - monotonic())
         if timeout <= 0:
             raise UnsafeDocument(
@@ -131,8 +138,8 @@ def _ocr_pdf_pages(document: pymupdf.Document, page_numbers: list[int]) -> dict[
             )
         try:
             result = subprocess.run(
-                [executable, "stdin", "stdout", "-l", cfg.ocr_languages],
-                input=raster,
+                command,
+                input=raster.tobytes("png"),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 timeout=timeout,
@@ -143,7 +150,7 @@ def _ocr_pdf_pages(document: pymupdf.Document, page_numbers: list[int]) -> dict[
             raise UnsafeDocument("Scan recognition timed out. Use a clearer scan or split the PDF.") from exc
         except (OSError, subprocess.CalledProcessError) as exc:
             raise UnsafeDocument("Scan recognition failed on the indexing worker.") from exc
-        recognized[number] = _page_text(result.stdout.decode("utf-8", errors="replace"))
+        recognized[number] = _page_text(ocr_layout(result.stdout.decode("utf-8", errors="replace"), grid))
     return recognized
 
 

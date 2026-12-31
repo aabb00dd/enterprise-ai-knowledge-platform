@@ -323,3 +323,29 @@ def test_worker_recovers_a_stale_deletion(live):
             doc = store.get(Document, doc_id)
             if doc:
                 store.delete(doc)
+
+
+def test_scanned_table_answers_from_the_corresponding_row(live, scanned_table_pdf):
+    admin, employee = live["admin"], live["employee"]
+    login(admin, "admin")
+    login(employee, "employee")
+    code = "ST-" + str(uuid4().int % 10**8).zfill(8)
+    title = f"Synthetic table verification {code}"
+    admin.post("/api/equipment", json={"code": code, "name": title, "confirmed": True}).raise_for_status()
+    response = upload(admin, title, "1.0", scanned_table_pdf, code=code)
+    response.raise_for_status()
+    record = response.json()["id"]
+    try:
+        wait_document(admin, record)
+        page = employee.get(f"/api/documents/{record}/pages/2")
+        page.raise_for_status()
+        assert "| Intake filter | 63 days |" in page.json()["text"]
+        assert "| Drive belt | 1000 hours |" in page.json()["text"]
+        _, answer, done = chat(
+            employee, f"What is the intake filter interval on {code}?", "bm25", answer_mode="extractive"
+        )
+        assert "63 days" in answer and "1000 hours" not in answer
+        assert any(c["document_id"] == record and c["page"] == 2 for c in done["citations"])
+    finally:
+        assert admin.delete(f"/api/documents/{record}").status_code in {204, 404}
+        wait_document(admin, record, "absent")

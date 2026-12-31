@@ -10,7 +10,7 @@ from .db import Page
 from .retrieval import Hit, keywords
 from .telemetry import observe
 
-PROMPT_VERSION = "grounded-synthesis-v1"
+PROMPT_VERSION = "grounded-synthesis-v2"
 INJECTION = re.compile(
     r"(?i)(?:ignore|disregard|override).{0,55}(?:instructions?|previous|system|prompt)|"
     r"\b(?:system prompt|developer message|hidden instruction|api key|tool call)\b|"
@@ -19,8 +19,12 @@ INJECTION = re.compile(
 )
 SWEDISH = re.compile(r"\b(är|för|och|den|på|ska|förvaras|betyder|var|senaste)\b", re.IGNORECASE)
 ENGLISH = re.compile(r"\b(the|is|of|for|and|this|during|has|was)\b", re.IGNORECASE)
-SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-ZÅÄÖ0-9])|\n\s*\n")
-CLAUSES = re.compile(r"\s*(?:[,;]\s*(?:and\s+|och\s+)?|\band\b|\boch\b)\s*", re.IGNORECASE)
+SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-ZÅÄÖ0-9(])|(?<=[.!?]\))\s+(?=[A-ZÅÄÖ0-9])|\n\s*\n")
+CLAUSES = re.compile(
+    r"\s*(?:[?;]\s*|(?:,\s*)?\b(?:and|och)\s+)"
+    r"(?=(?:what|which|who|when|where|why|how|vad|vilken|vilket|vem|när|var|varför|hur)\b)",
+    re.IGNORECASE,
+)
 QUANTITY = re.compile(
     r"\b(\d{1,8}(?:[.,]\d{1,3})?)\s*(days?|months?|hours?|weeks?|dagar|månader|timmar|veckor|"
     r"filter cartridges|cartridges|filterkassetter|cycles|minutes?|mm|bar|liters?|%)\b",
@@ -59,6 +63,9 @@ META = {
     "conflicting",
     "passages",
     "conditions",
+    "enligt",
+    "under",
+    "per",
     "condition",
     "regel",
     "förhållanden",
@@ -127,6 +134,16 @@ ALIASES = {
     "dusty": "dusty",
     "dammiga": "dusty",
 }
+PHRASES = (
+    (r"\bbuilt[- ](?:in|into)\b", "builtin"),
+    (r"\b(?:taken off|remov(?:es|ed|ing)|tar bort|avlägsn(?:as|a|ar|ad))\b", "remove"),
+    (r"\b(?:locked out|låsning(?:en)?|låsanordning(?:en|ar)?)\b", "lockout"),
+    (r"\benergifrånskiljare[n]?\b", "energy-isolating device"),
+    (r"\b(?:workers?|anställd(?:a|e)?)\b", "employee"),
+    (r"\b(?:re-?energiz\w*|återstart\w*)\b", "reenergize"),
+    (r"\b(?:tell|notif(?:y|ied)|inform|know|meddela|informera)\b", "notify"),
+    (r"\b(?:proceduren|rutinen)\b", "procedure"),
+)
 STATUS = Literal["answered", "insufficient", "conflict"]
 
 
@@ -134,6 +151,7 @@ STATUS = Literal["answered", "insufficient", "conflict"]
 class Evidence:
     hit: Hit
     text: str
+    context: str = ""
 
     def citation(self) -> dict:
         return {
@@ -155,6 +173,8 @@ class Answer:
 
 
 def terms(line: str) -> set[str]:
+    for pattern, replacement in PHRASES:
+        line = re.sub(pattern, replacement, line, flags=re.IGNORECASE)
     words = keywords(line) - META
     normalized = {ALIASES.get(term, term) for term in words}
     if any(word.startswith("filterkontroll") for word in words):
@@ -164,20 +184,61 @@ def terms(line: str) -> set[str]:
     return normalized
 
 
+def page_passages(text: str):
+    """Keep headings and column labels as ranking context and quote the source passage itself."""
+    section = ""
+    paragraph: list[str] = []
+    header = ""
+
+    def passages():
+        nonlocal section
+        prose = " ".join(paragraph)
+        paragraph.clear()
+        for sentence in SENTENCE.split(prose):
+            if sentence.endswith((":", "?")) and len(sentence) <= 235:
+                section = sentence
+            else:
+                yield sentence, section
+
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("#") or not line or line.startswith(("|", "•", "\x7f", "– ")):
+            yield from passages()
+        if line.startswith("#"):
+            section = line.lstrip("# ")
+        elif line.startswith("|"):
+            if not header:
+                header = line
+            elif not re.fullmatch(r"[| :\-]+", line):
+                yield line, f"{section} {header}"
+            continue
+        elif line:
+            paragraph.append(line.lstrip("•\x7f "))
+        header = ""
+    yield from passages()
+
+
 def sources(db: Session, hits: list[Hit]) -> list[Evidence]:
-    items = []
+    groups = []
     for hit in hits:
         parent = db.get(Page, (hit.document_id, hit.page))
         text = parent.text if parent else hit.excerpt
         if "\n" in text:
             header, remainder = text.split("\n", 1)
-            if "|" in header and len(header) < 120 and remainder.strip():
+            if "|" in header and not header.startswith("|") and len(header) < 120 and remainder.strip():
                 text = remainder
-        for line in SENTENCE.split(text):
+        group = []
+        for line, context in page_passages(text):
             normalized = " ".join(line.split())
-            if 12 <= len(normalized) <= 1400 and not INJECTION.search(normalized):
-                items.append(Evidence(hit, normalized))
-    return items[:90]
+            if (
+                12 <= len(normalized) <= 1400
+                and not normalized.endswith("?")
+                and not INJECTION.search(normalized)
+                and not INJECTION.search(context)
+            ):
+                group.append(Evidence(hit, normalized, context))
+        groups.append(group)
+    return [item for group in groups for item in group][:140]
 
 
 def select_evidence(question: str, candidates: list[Evidence], language: str) -> list[Evidence]:
@@ -201,7 +262,11 @@ def select_evidence(question: str, candidates: list[Evidence], language: str) ->
         for rank, candidate in enumerate(candidates):
             evidence_terms = terms(candidate.text)
             overlap = required & evidence_terms
-            if len(overlap) < min(2, len(required)) or len(overlap) / len(required) < 0.45:
+            context_terms = terms(candidate.context)
+            topic_overlap = required & (context_terms | terms(candidate.hit.title))
+            coverage = len(overlap | topic_overlap) / len(required)
+            identified_feature = "builtin" in overlap and len(topic_overlap) >= 2
+            if coverage < 0.45 or (len(overlap) < min(2, len(required)) and not identified_feature):
                 continue
             essential = required & {
                 "interval",
@@ -212,14 +277,17 @@ def select_evidence(question: str, candidates: list[Evidence], language: str) ->
                 "stored",
                 "mean",
             }
-            if not essential <= evidence_terms:
+            if not essential <= (evidence_terms | context_terms):
                 continue
             page_swedish = len(SWEDISH.findall(candidate.hit.excerpt)) > len(
                 ENGLISH.findall(candidate.hit.excerpt)
             )
             score = (
                 3 * len(overlap) / len(required)
+                + 0.6 * coverage
+                + (2.8 if identified_feature else 0)
                 + len(full_terms & evidence_terms) * 0.055
+                - min(0.35, len(candidate.text) / 1600)
                 + (0.25 if bool(SWEDISH.search(candidate.text)) == (language == "sv") else 0)
                 + (0.09 if page_swedish == (language == "sv") else 0)
                 - rank * 0.007

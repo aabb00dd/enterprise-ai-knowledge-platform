@@ -108,3 +108,16 @@ def test_parser_filter_discards_network_syscalls():
         check=False,
     )
     assert result.returncode != 0 and b"PermissionError" in result.stderr
+
+
+@pytest.mark.skipif(shutil.which("tesseract") is None, reason="system Tesseract is required")
+def test_scanned_ruled_table_preserves_adjacent_cells_on_physical_page(monkeypatch, scanned_table_pdf):
+    from app.pdf_process import parse_pdf
+
+    monkeypatch.setattr(storage.cfg, "ocr_languages", "eng")
+    data = scanned_table_pdf
+    assert storage.validate_pdf(data)[1] == (2, "")
+    pages = dict(parse_pdf(data))
+    assert "| Part | Interval |" in pages[2]
+    assert "| Intake filter | 63 days |" in pages[2]
+    assert "| Drive belt | 1000 hours |" in pages[2]
