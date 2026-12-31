@@ -7,17 +7,18 @@ from hashlib import sha256
 from time import time
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.provider import AccessToken
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel
+from redis.exceptions import RedisError
 from starlette.concurrency import run_in_threadpool
 
 from .agent import EquipmentToolInput, compare_versions, lookup_equipment, lookup_maintenance
-from .auth import Principal, actor, audit, rate_limit, redis, resolve_session
+from .auth import Principal, actor, audit, bind_principal, rate_limit, redis, resolve_session
 from .config import settings
 from .db import SessionLocal
 from .equipment import load_equipment
@@ -65,14 +66,27 @@ class WorkspaceTokenVerifier:
 
 @router.post("/token")
 def issue_token(request: Request, principal: Principal = Depends(actor)):
+    session_id = request.session["sid"]
     token = secrets.token_urlsafe(32)
-    redis.set(credential_key(token), request.session["sid"], ex=ACCESS_SECONDS)
+    try:
+        remaining = redis.ttl(f"session:{session_id}")
+        if remaining <= 0:
+            raise HTTPException(401, "Sign in to continue")
+        expires_in = min(ACCESS_SECONDS, remaining)
+        redis.set(credential_key(token), session_id, ex=expires_in)
+    except RedisError as exc:
+        raise HTTPException(503, "Session service unavailable") from exc
     with SessionLocal.begin() as store:
+        bind_principal(store, principal)
         audit(store, principal, "mcp.credential_created", "session")
-    return {"access_token": token, "token_type": "Bearer", "expires_in": ACCESS_SECONDS, "endpoint": endpoint}
+    return {"access_token": token, "token_type": "Bearer", "expires_in": expires_in, "endpoint": endpoint}
 
 
 origin = cfg.app_origin.rstrip("/")
+origin_url = urlsplit(origin)
+allowed_hosts = [origin_url.netloc]
+if origin_url.hostname in {"localhost", "127.0.0.1", "::1"}:
+    allowed_hosts.extend(["localhost:*", "127.0.0.1:*", "[::1]:*"])
 mcp = FastMCP(
     "Industrial Knowledge",
     instructions="Read only. Search and lookup tools use the signed-in member's company and document permissions.",
@@ -88,7 +102,7 @@ mcp = FastMCP(
         validate_token_resource=False,
     ),
     transport_security=TransportSecuritySettings(
-        allowed_hosts=[urlsplit(origin).netloc, "localhost:*", "127.0.0.1:*"],
+        allowed_hosts=allowed_hosts,
         allowed_origins=[origin],
     ),
 )
@@ -102,6 +116,7 @@ def tool_session():
         if principal is None:
             raise PermissionError("MCP session expired or was revoked")
         rate_limit(f"user:{principal.tenant}:{principal.subject}", cfg.requests_per_minute)
+        bind_principal(store, principal)
         yield store, principal
 
 

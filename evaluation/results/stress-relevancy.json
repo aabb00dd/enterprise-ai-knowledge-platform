@@ -1,0 +1,191 @@
+{
+  "method": "Cosine similarity with pinned multilingual embeddings. A relevancy proxy without an entailment threshold.",
+  "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "embedding_revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+  "input_summary_sha256": {
+    "stress-extractive.json": "4e47b9315c5a659d7358c5e035d39288f30766ddccd261628375049cfecd204a",
+    "stress-generative-sample.json": "f79f6e5d2c42139f893fe79b2de64014c5394fba5ac9a9863106afc62906c1f2"
+  },
+  "paired_answerable_and_answered_cases": 12,
+  "unique_embedded_texts": 7,
+  "mean": {
+    "extractive": {
+      "question_answer_cosine": 0.606933,
+      "reference_answer_cosine": 0.554567
+    },
+    "generative_request": {
+      "question_answer_cosine": 0.373582,
+      "reference_answer_cosine": 0.695916
+    }
+  },
+  "cases": [
+    {
+      "id": "stress-heldout-02",
+      "strategy": "bm25",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.505166,
+        "reference_answer_cosine": 0.483384
+      },
+      "generative_request": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.505166,
+        "reference_answer_cosine": 0.483384
+      }
+    },
+    {
+      "id": "stress-heldout-05",
+      "strategy": "bm25",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.7087,
+        "reference_answer_cosine": 0.625751
+      },
+      "generative_request": {
+        "served_answer_mode": "generative",
+        "question_answer_cosine": 0.241998,
+        "reference_answer_cosine": 0.908448
+      }
+    },
+    {
+      "id": "stress-heldout-02",
+      "strategy": "dense",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.505166,
+        "reference_answer_cosine": 0.483384
+      },
+      "generative_request": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.505166,
+        "reference_answer_cosine": 0.483384
+      }
+    },
+    {
+      "id": "stress-heldout-05",
+      "strategy": "dense",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.7087,
+        "reference_answer_cosine": 0.625751
+      },
+      "generative_request": {
+        "served_answer_mode": "generative",
+        "question_answer_cosine": 0.241998,
+        "reference_answer_cosine": 0.908448
+      }
+    },
+    {
+      "id": "stress-heldout-02",
+      "strategy": "hybrid",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.505166,
+        "reference_answer_cosine": 0.483384
+      },
+      "generative_request": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.505166,
+        "reference_answer_cosine": 0.483384
+      }
+    },
+    {
+      "id": "stress-heldout-05",
+      "strategy": "hybrid",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.7087,
+        "reference_answer_cosine": 0.625751
+      },
+      "generative_request": {
+        "served_answer_mode": "generative",
+        "question_answer_cosine": 0.241998,
+        "reference_answer_cosine": 0.908448
+      }
+    },
+    {
+      "id": "stress-heldout-02",
+      "strategy": "rerank",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.505166,
+        "reference_answer_cosine": 0.483384
+      },
+      "generative_request": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.505166,
+        "reference_answer_cosine": 0.483384
+      }
+    },
+    {
+      "id": "stress-heldout-05",
+      "strategy": "rerank",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.7087,
+        "reference_answer_cosine": 0.625751
+      },
+      "generative_request": {
+        "served_answer_mode": "generative",
+        "question_answer_cosine": 0.241998,
+        "reference_answer_cosine": 0.908448
+      }
+    },
+    {
+      "id": "stress-heldout-02",
+      "strategy": "rewrite",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.505166,
+        "reference_answer_cosine": 0.483384
+      },
+      "generative_request": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.505166,
+        "reference_answer_cosine": 0.483384
+      }
+    },
+    {
+      "id": "stress-heldout-05",
+      "strategy": "rewrite",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.7087,
+        "reference_answer_cosine": 0.625751
+      },
+      "generative_request": {
+        "served_answer_mode": "generative",
+        "question_answer_cosine": 0.241998,
+        "reference_answer_cosine": 0.908448
+      }
+    },
+    {
+      "id": "stress-heldout-02",
+      "strategy": "agent",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.505166,
+        "reference_answer_cosine": 0.483384
+      },
+      "generative_request": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.505166,
+        "reference_answer_cosine": 0.483384
+      }
+    },
+    {
+      "id": "stress-heldout-05",
+      "strategy": "agent",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.7087,
+        "reference_answer_cosine": 0.625751
+      },
+      "generative_request": {
+        "served_answer_mode": "generative",
+        "question_answer_cosine": 0.241998,
+        "reference_answer_cosine": 0.908448
+      }
+    }
+  ]
+}

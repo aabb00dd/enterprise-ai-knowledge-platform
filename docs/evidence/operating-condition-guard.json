@@ -1,0 +1,6 @@
+{
+  "previous_development_output_missing_operating_condition": "rejected",
+  "same_two_source_answer_with_operating_condition": "accepted by validator",
+  "saved_stress_generation_outputs": 12,
+  "saved_stress_generation_outputs_still_accepted": 12
+}

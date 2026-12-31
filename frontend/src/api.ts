@@ -25,12 +25,17 @@ export type MaintenanceReport = {
   maintenance: Maintenance[]
   documents: Citation[]
 }
+export type AnswerMode = 'extractive' | 'generative'
+export type GenerationStatus = 'generated' | 'not_needed' | 'unavailable' | 'rejected'
+
 export type Message = {
   id?: string
   role: 'user' | 'assistant'
   content: string
   citations: Citation[]
   status?: 'answered' | 'insufficient' | 'conflict'
+  answer_mode?: AnswerMode | null
+  generation_status?: GenerationStatus | null
   tools?: string[]
   report?: MaintenanceReport | null
   comparison?: Comparison | { status: 'unavailable' } | null
@@ -83,6 +88,8 @@ export type ChatEvent =
     message_id: string
     citations: Citation[]
     status: Message['status']
+    answer_mode?: AnswerMode
+    generation_status?: GenerationStatus | null
     tools: string[]
     report?: Message['report']
     comparison?: Message['comparison']
@@ -113,7 +120,7 @@ export async function* readNdjson<T>(body: ReadableStream<Uint8Array>): AsyncGen
 }
 
 export async function* chat(
-  payload: { question: string; conversation_id?: string; strategy: 'hybrid' | 'agent'; language: 'en' | 'sv' },
+  payload: { question: string; conversation_id?: string; strategy: 'hybrid' | 'agent'; language: 'en' | 'sv'; answer_mode?: AnswerMode },
   signal: AbortSignal,
 ): AsyncGenerator<ChatEvent> {
   const response = await ensureSuccess(await fetch('/api/chat', { ...jsonBody(payload), signal }))

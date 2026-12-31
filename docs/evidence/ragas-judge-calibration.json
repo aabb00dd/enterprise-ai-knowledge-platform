@@ -1,0 +1,60 @@
+{
+  "profile": "fieldwork-ragas-rubrics-v2",
+  "model": "qwen2.5:1.5b",
+  "input_sha256": {
+    "ragas-rubric-dev.jsonl": "e284dd36568307b22f9654bedf58e4077a52cb1e8b3fd85a655eb248eef86e9c"
+  },
+  "unique_attempts": 2,
+  "unique_scored": 1,
+  "mean": {
+    "faithfulness": 0.0,
+    "correctness": 0.5,
+    "answer_relevancy": 1.0
+  },
+  "by_actual_mode": {
+    "generative": {
+      "scored": 1,
+      "mean": {
+        "faithfulness": 0.0,
+        "correctness": 0.5,
+        "answer_relevancy": 1.0
+      }
+    }
+  },
+  "samples": [
+    {
+      "digest": "122f6ec53a461b68a252b5eca1fb8ebfbd62dad46c18b0b58c976a53a0b32f97",
+      "cases": [
+        {
+          "id": "calibration-45",
+          "strategy": "hybrid",
+          "answer_mode": "generative",
+          "requested_answer_mode": "generative"
+        }
+      ],
+      "status": "judge_error",
+      "error": "ReadTimeout"
+    },
+    {
+      "digest": "5e33bf4cd931da2242cc130b518b781da53ffea6d8e792498e208712a2c0ef8f",
+      "cases": [
+        {
+          "id": "calibration-72",
+          "strategy": "hybrid",
+          "answer_mode": "generative",
+          "requested_answer_mode": "generative"
+        }
+      ],
+      "status": "scored",
+      "tokens": {
+        "prompt_eval_count": 178,
+        "eval_count": 25
+      },
+      "scores": {
+        "faithfulness": 0.0,
+        "correctness": 0.5,
+        "answer_relevancy": 1.0
+      }
+    }
+  ]
+}

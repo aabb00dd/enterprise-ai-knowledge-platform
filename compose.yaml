@@ -14,6 +14,7 @@ x-backend: &backend
     DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-knowledge}:${POSTGRES_PASSWORD:?Run scripts/configure-local.sh first}@postgres:5432/${POSTGRES_DB:-knowledge}
     REDIS_URL: redis://:${REDIS_PASSWORD:?Run scripts/configure-local.sh first}@redis:6379/0
     QDRANT_URL: http://qdrant:6333
+    QDRANT_COLLECTION: ${QDRANT_COLLECTION:-industrial_pages_v2}
     QDRANT_API_KEY: ${QDRANT_API_KEY:?Run scripts/configure-local.sh first}
     S3_ENDPOINT_URL: http://storage:8333
     S3_ACCESS_KEY: ${S3_ACCESS_KEY:-knowledge-local}
@@ -31,7 +32,14 @@ x-backend: &backend
     OIDC_CLIENT_SECRET:
     OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-http://localhost:3000/api/auth/callback}
     PROCESSOR: ${PROCESSOR:-pymupdf}
+    DOCLING_ARTIFACTS_PATH:
+    OCR_ENABLED: ${OCR_ENABLED:-true}
+    OCR_LANGUAGES: ${OCR_LANGUAGES:-eng+swe}
+    OCR_MAX_PAGES: ${OCR_MAX_PAGES:-60}
     MAX_UPLOAD_MB:
+    WORKSPACE_MAX_DOCUMENTS:
+    WORKSPACE_MAX_STORAGE_MB:
+    WORKSPACE_MAX_PENDING:
     MAX_PDF_PAGES:
     CHUNK_WORDS:
     CHUNK_OVERLAP:
@@ -41,9 +49,14 @@ x-backend: &backend
     RERANK_REVISION:
     GENERATION_MODE: ${GENERATION_MODE:-extractive}
     GENERATION_TIMEOUT_S: ${GENERATION_TIMEOUT_S:-90}
+    GENERATION_THREADS: ${GENERATION_THREADS:-2}
+    GENERATION_PARALLEL: ${GENERATION_PARALLEL:-1}
+    GENERATION_CONTEXT_TOKENS: ${GENERATION_CONTEXT_TOKENS:-1536}
+    GENERATION_OUTPUT_TOKENS: ${GENERATION_OUTPUT_TOKENS:-48}
     OLLAMA_URL: ${OLLAMA_CONTAINER_URL:-http://ollama:11434}
     OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:1.5b}
     HOSTED_MODEL_URL:
+    HOSTED_MODEL_CA_FILE:
     HOSTED_MODEL_API_KEY:
     HOSTED_MODEL:
     INPUT_COST_PER_MILLION:
@@ -160,9 +173,11 @@ services:
 
   migrate:
     <<: *backend
-    command: ["alembic", "upgrade", "head"]
+    command: ["sh", "-ec", "alembic upgrade head && python -m app.migrate_vectors"]
     depends_on:
       postgres:
+        condition: service_healthy
+      qdrant:
         condition: service_healthy
 
   api:
@@ -183,7 +198,7 @@ services:
 
   worker:
     <<: *backend
-    command: ["celery", "--app", "app.worker:celery", "worker", "--concurrency", "1", "--loglevel", "INFO"]
+    command: ["celery", "--app", "app.worker:celery", "worker", "--concurrency", "1", "--beat", "--schedule=/tmp/fieldwork-celerybeat", "--loglevel", "INFO"]
     restart: unless-stopped
     depends_on:
       <<: *backend-dependencies

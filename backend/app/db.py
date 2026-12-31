@@ -2,16 +2,20 @@ from datetime import date, datetime
 from uuid import uuid4
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
     UniqueConstraint,
     create_engine,
+    event,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
@@ -78,6 +82,8 @@ class Document(Base):
     visibility: Mapped[str] = mapped_column(String(20))
     sha256: Mapped[str] = mapped_column(String(64))
     object_key: Mapped[str] = mapped_column(String(180))
+    storage_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    job_touched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     index_id: Mapped[str] = mapped_column(String(36), default=uuid)
     current: Mapped[bool] = mapped_column(Boolean, default=True)
     requested_current: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -104,6 +110,7 @@ class Chunk(Base):
 
 class Conversation(Base):
     __tablename__ = "conversations"
+    __table_args__ = (Index("ix_conversations_membership_created", "tenant", "subject", "created_at", "id"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid)
     tenant: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
     subject: Mapped[str] = mapped_column(ForeignKey("users.subject"), index=True)
@@ -113,6 +120,7 @@ class Conversation(Base):
 
 class Message(Base):
     __tablename__ = "messages"
+    __table_args__ = (Index("ix_messages_conversation_created", "conversation_id", "created_at", "id"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid)
     conversation_id: Mapped[str] = mapped_column(
         ForeignKey("conversations.id", ondelete="CASCADE"), index=True
@@ -121,6 +129,8 @@ class Message(Base):
     content: Mapped[str] = mapped_column(Text)
     citations: Mapped[list[dict]] = mapped_column(JSONB, default=list)
     status: Mapped[str | None] = mapped_column(String(20))
+    answer_mode: Mapped[str | None] = mapped_column(String(16))
+    generation_status: Mapped[str | None] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.clock_timestamp()
     )
@@ -149,6 +159,35 @@ class Audit(Base):
 
 engine = create_engine(settings().database_url, pool_pre_ping=True, pool_size=8, max_overflow=4)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
+
+
+def _apply_scope(connection, scope: dict[str, str]) -> None:
+    connection.exec_driver_sql("SET LOCAL ROLE fieldwork_request")
+    connection.execute(
+        text(
+            "SELECT set_config('fieldwork.tenant', :tenant, true), "
+            "set_config('fieldwork.subject', :subject, true), set_config('fieldwork.role', :role, true)"
+        ),
+        scope,
+    )
+
+
+@event.listens_for(SessionLocal, "after_begin")
+def _restore_scope(db, transaction, connection) -> None:
+    if not transaction.nested and (scope := db.info.get("request_scope")):
+        _apply_scope(connection, scope)
+
+
+def scope_request(db, *, tenant: str, subject: str, role: str) -> None:
+    scope = {"tenant": tenant, "subject": subject, "role": role}
+    if db.info.get("request_scope") == scope:
+        return
+    if db.info.get("request_scope"):
+        raise ValueError("A database request cannot change identity")
+    active = db.in_transaction()
+    db.info["request_scope"] = scope
+    if active:
+        _apply_scope(db.connection(), scope)
 
 
 def session():

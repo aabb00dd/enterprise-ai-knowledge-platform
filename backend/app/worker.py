@@ -1,18 +1,20 @@
 import logging
+from datetime import UTC, datetime, timedelta
 
 from celery import Celery
 from qdrant_client import models
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 
 from .config import settings
 from .db import Chunk, Document, Page, SessionLocal, uuid
 from .embedding import embed
+from .lexical import sparse_vector
+from .pdf import UnsafeDocument
+from .pdf_process import parse_pdf
 from .storage import (
     VECTOR_COLLECTION,
-    UnsafeDocument,
     delete_vectors,
     ensure_collection,
-    extract_pages,
     objects,
     vectors,
 )
@@ -29,19 +31,70 @@ celery.conf.update(
     task_time_limit=510,
     broker_connection_retry_on_startup=True,
     broker_transport_options={"visibility_timeout": 900},
+    beat_schedule={"recover-ingestion": {"task": "knowledge.recover_stale", "schedule": 60.0}},
 )
 
 
-def chunk_text(text: str) -> list[str]:
+def _window(text: str, words_per_chunk: int) -> list[str]:
     words = text.split()
-    if len(words) <= cfg.chunk_words:
-        return [text] if text else []
-    step = cfg.chunk_words - cfg.chunk_overlap
+    if len(words) <= words_per_chunk:
+        return [text] if words else []
+    overlap = min(cfg.chunk_overlap, words_per_chunk - 1)
     return [
-        " ".join(words[start : start + cfg.chunk_words])
-        for start in range(0, len(words), step)
-        if start == 0 or start + cfg.chunk_overlap < len(words)
+        " ".join(words[start : start + words_per_chunk])
+        for start in range(0, len(words), words_per_chunk - overlap)
+        if start == 0 or start + overlap < len(words)
     ]
+
+
+def chunk_text(text: str) -> list[str]:
+    if len(text.split()) <= cfg.chunk_words:
+        return [text] if text.strip() else []
+    if not any(line.lstrip().startswith(("#", "|")) for line in text.splitlines()):
+        return _window(text, cfg.chunk_words)
+    chunks = []
+    heading = ""
+    lines = []
+    table_header: list[str] = []
+    count = 0
+
+    def emit():
+        if lines:
+            chunks.append("\n".join(([heading] if heading else []) + lines))
+        lines.clear()
+
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if line.startswith(("# ", "## ", "### ", "#### ")):
+            emit()
+            heading = " ".join(line.split()[: cfg.chunk_words // 3])
+            table_header = []
+            count = 0
+            continue
+        table_row = line.startswith("|") and line.endswith("|")
+        if not table_row and table_header:
+            table_header = []
+        budget = cfg.chunk_words - len(heading.split())
+        for part in _window(line, budget):
+            size = len(part.split())
+            if count + size > budget:
+                emit()
+                prefix = sum(len(row.split()) for row in table_header)
+                if table_row and prefix + size <= budget:
+                    lines.extend(table_header)
+                    count = prefix
+                else:
+                    count = 0
+            lines.append(part)
+            count += size
+        if table_row and len(table_header) < 2:
+            table_header.append(line)
+    emit()
+    if heading and not chunks:
+        chunks.append(heading)
+    return chunks
 
 
 def set_progress(doc_id: str, index_id: str, progress: int) -> bool:
@@ -53,7 +106,7 @@ def set_progress(doc_id: str, index_id: str, progress: int) -> bool:
                 Document.index_id == index_id,
                 Document.status.in_(("queued", "processing")),
             )
-            .values(status="processing", progress=progress)
+            .values(status="processing", progress=progress, job_touched_at=func.now())
         )
         return result.rowcount == 1
 
@@ -63,12 +116,18 @@ def materialize(doc_id: str, index_id: str) -> None:
         doc = db.get(Document, doc_id)
         if not doc or doc.index_id != index_id or doc.status not in {"queued", "processing"}:
             return
-        tenant, key = doc.tenant, doc.object_key
+        tenant, key, visibility, equipment_code = (
+            doc.tenant,
+            doc.object_key,
+            doc.visibility,
+            doc.equipment_code,
+        )
     if not set_progress(doc_id, index_id, 10):
         return
     body = objects().get_object(Bucket=cfg.s3_bucket, Key=key)["Body"]
     try:
-        pages = extract_pages(body.read(), key)
+        data = body.read(cfg.max_upload_mb * 1024 * 1024 + 1)
+        pages = parse_pdf(data)
     finally:
         body.close()
     if not set_progress(doc_id, index_id, 35):
@@ -88,8 +147,15 @@ def materialize(doc_id: str, index_id: str) -> None:
         points.extend(
             models.PointStruct(
                 id=chunk.id,
-                vector=vector,
-                payload={"tenant": tenant, "document_id": doc_id, "index_id": index_id, "page": chunk.page},
+                vector={"dense": vector, "lexical": sparse_vector(chunk.text)},
+                payload={
+                    "tenant": tenant,
+                    "document_id": doc_id,
+                    "index_id": index_id,
+                    "page": chunk.page,
+                    "visibility": visibility,
+                    "equipment_code": equipment_code,
+                },
             )
             for chunk, vector in zip(batch, vectors_batch, strict=True)
         )
@@ -130,6 +196,7 @@ def materialize(doc_id: str, index_id: str) -> None:
         )
         doc.current = bool(doc.requested_current and not newer)
         doc.status, doc.progress, doc.error = "ready", 100, None
+        doc.storage_bytes = len(data)
     logger.info("document_indexed id=%s pages=%s chunks=%s", doc_id, len(pages), len(chunks))
 
 
@@ -169,3 +236,30 @@ def purge_document(doc_id: str) -> None:
 @celery.task(name="knowledge.purge_index", autoretry_for=(Exception,), retry_backoff=True, max_retries=5)
 def purge_index(tenant: str, index_id: str) -> None:
     delete_vectors(tenant, index_id=index_id)
+
+
+@celery.task(name="knowledge.recover_stale")
+def recover_stale() -> int:
+    cutoff = datetime.now(UTC) - timedelta(minutes=20)
+    with SessionLocal.begin() as db:
+        stale = list(
+            db.scalars(
+                select(Document)
+                .where(
+                    Document.status.in_(("queued", "processing", "deleting")),
+                    Document.job_touched_at < cutoff,
+                )
+                .order_by(Document.job_touched_at, Document.id)
+                .limit(32)
+                .with_for_update(skip_locked=True)
+            )
+        )
+        for doc in stale:
+            if doc.status == "deleting":
+                purge_document.apply_async(args=(doc.id,), retry=False)
+            else:
+                index_document.apply_async(args=(doc.id, doc.index_id), retry=False)
+            doc.job_touched_at = func.now()
+    if stale:
+        logger.info("ingestion_jobs_recovered count=%s", len(stale))
+    return len(stale)

@@ -16,7 +16,7 @@ from . import auth, chat, documents, equipment
 from .agent import run_agent
 from .auth import Principal, actor, admin
 from .config import ROOT, settings
-from .db import Audit, Conversation, Document, Equipment, Feedback, SessionLocal, session
+from .db import Audit, Document, Equipment, SessionLocal, session
 from .mcp_server import mcp_app
 from .mcp_server import router as mcp_router
 from .retrieval import retrieve
@@ -53,6 +53,47 @@ app.add_middleware(
 )
 
 
+class RequestBodyLimit:
+    """Apply limits to received bytes before form parsing or JSON decoding."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if (
+            scope["type"] != "http"
+            or not scope["path"].startswith("/api/")
+            or scope["method"] not in {"POST", "PUT", "DELETE", "PATCH"}
+        ):
+            await self.app(scope, receive, send)
+            return
+        lengths = [value for name, value in scope["headers"] if name == b"content-length"]
+        if len(lengths) > 1 or (lengths and (len(lengths[0]) > 12 or not lengths[0].isdigit())):
+            await JSONResponse({"detail": "Invalid Content-Length"}, status_code=400)(scope, receive, send)
+            return
+        cap = cfg.max_upload_mb * 1024 * 1024 + 128 * 1024 if scope["path"] == "/api/documents" else 65536
+        if lengths and int(lengths[0]) > cap:
+            await JSONResponse({"detail": "Request exceeds the configured size limit"}, status_code=413)(
+                scope, receive, send
+            )
+            return
+        received = 0
+
+        async def limited_receive():
+            nonlocal received
+            message = await receive()
+            if message["type"] == "http.request":
+                received += len(message.get("body", b""))
+                if received > cap:
+                    raise HTTPException(413, "Request exceeds the configured size limit")
+            return message
+
+        await self.app(scope, limited_receive, send)
+
+
+app.add_middleware(RequestBodyLimit)
+
+
 @app.middleware("http")
 async def request_boundary(request: Request, call_next):
     start = perf_counter()
@@ -65,13 +106,6 @@ async def request_boundary(request: Request, call_next):
             return JSONResponse({"detail": "Request origin is not allowed"}, status_code=403)
         if request.headers.get("sec-fetch-site") == "cross-site":
             return JSONResponse({"detail": "Cross-site writes are blocked"}, status_code=403)
-        cap = (
-            (cfg.max_upload_mb * 1024 * 1024 + 128 * 1024) if request.url.path == "/api/documents" else 65536
-        )
-        if request.headers.get("transfer-encoding"):
-            return JSONResponse({"detail": "Content-Length is required"}, status_code=411)
-        if int(request.headers.get("content-length", 0)) > cap:
-            return JSONResponse({"detail": "Request exceeds the configured size limit"}, status_code=413)
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
@@ -139,6 +173,9 @@ def public_config():
         "demo_enabled": cfg.enable_demo_auth,
         "oidc_enabled": bool(cfg.oidc_issuer),
         "generation_mode": cfg.generation_mode,
+        "generation_modes": ["extractive", "generative"]
+        if cfg.generation_mode != "extractive"
+        else ["extractive"],
     }
 
 
@@ -172,6 +209,7 @@ def stats(principal: Principal = Depends(admin), db: Session = Depends(session))
     def count(model) -> int:
         return db.scalar(select(func.count()).select_from(model).where(model.tenant == tenant)) or 0
 
+    activity = db.execute(text("SELECT * FROM public.fieldwork_workspace_assistant_counts()")).one()
     events = db.scalars(
         select(Audit).where(Audit.tenant == tenant).order_by(Audit.created_at.desc()).limit(30)
     )
@@ -181,8 +219,8 @@ def stats(principal: Principal = Depends(admin), db: Session = Depends(session))
         "processing": documents_by_status.get("processing", 0) + documents_by_status.get("queued", 0),
         "failed": documents_by_status.get("failed", 0),
         "equipment": count(Equipment),
-        "conversations": count(Conversation),
-        "feedback": count(Feedback),
+        "conversations": activity.conversations,
+        "feedback": activity.feedback,
         "audit": [{"action": event.action, "created_at": event.created_at} for event in events],
     }
 

@@ -84,6 +84,7 @@ class AgentState(TypedDict, total=False):
     equipment: dict | None
     maintenance: list[dict]
     comparison: dict | None
+    compared_document_ids: list[str]
     report: dict | None
 
 
@@ -99,8 +100,8 @@ def run_agent(
     code: str | None = None,
 ) -> AgentState:
     def identify(state: AgentState) -> AgentState:
-        match = EQUIPMENT_PATTERN.search(state["query"])
-        return {"code": code or (match.group().upper() if match else None)}
+        codes = set(item.upper() for item in EQUIPMENT_PATTERN.findall(state["query"]))
+        return {"code": code or (next(iter(codes)) if len(codes) == 1 else None)}
 
     def find_documents(state: AgentState) -> AgentState:
         args = SearchInput(
@@ -151,6 +152,7 @@ def run_agent(
             "equipment": equipment,
             "maintenance": maintenance,
             "comparison": comparison,
+            "compared_document_ids": ids if comparison and "changes" in comparison else [],
             "report": report,
             "tools": tools,
         }

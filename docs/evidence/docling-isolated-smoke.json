@@ -1,0 +1,19 @@
+{
+  "docling": "2.159.2",
+  "torchvision": "0.29.2+cpu",
+  "physical_pages": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "mode": "Isolated offline parser entrypoint with seccomp and Tesseract",
+  "verified": {
+    "native_cover": 1,
+    "english_scan": 2,
+    "swedish_scan": 3,
+    "native_appendix": 4
+  },
+  "duration_ms": 34381.789,
+  "child_peak_rss_kib": 1232456
+}

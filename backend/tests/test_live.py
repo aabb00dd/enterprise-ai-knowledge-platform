@@ -62,8 +62,10 @@ def upload(client, title, version, pdf, *, visibility="workspace", code=None):
     )
 
 
-def chat(client, question, strategy="hybrid"):
-    response = client.post("/api/chat", json={"question": question, "strategy": strategy})
+def chat(client, question, strategy="hybrid", *, answer_mode=None):
+    response = client.post(
+        "/api/chat", json={"question": question, "strategy": strategy, "answer_mode": answer_mode}
+    )
     response.raise_for_status()
     events = [json.loads(line) for line in response.iter_lines()]
     assert events[0]["type"] == "meta"
@@ -246,3 +248,104 @@ def test_mcp_sdk_tool_calls_and_logout_revocation(live):
         "/mcp/", headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
     )
     assert response.status_code == 401
+
+
+def test_scanned_pdf_is_indexed_and_cited_at_its_physical_page(live, make_scanned_pdf):
+    admin, employee = live["admin"], live["employee"]
+    login(admin, "admin")
+    login(employee, "employee")
+    code = "SC-" + str(uuid4().int % 10**8).zfill(8)
+    title = f"Synthetic scan verification {code}"
+    equipment = admin.post("/api/equipment", json={"code": code, "name": title, "confirmed": True})
+    equipment.raise_for_status()
+    pdf = make_scanned_pdf(
+        f"Native cover for {code}",
+        f"{code} has a standard filter inspection interval of 63 days.",
+        "Filterkontroll ska utföras var fjärde vecka.",
+    )
+    response = upload(admin, title, "1.0", pdf, code=code)
+    response.raise_for_status()
+    record = response.json()["id"]
+    try:
+        assert wait_document(admin, record)["progress"] == 100
+        scan = employee.get(f"/api/documents/{record}/pages/2")
+        scan.raise_for_status()
+        assert "63 days" in scan.json()["text"]
+        swedish = employee.get(f"/api/documents/{record}/pages/3")
+        swedish.raise_for_status()
+        assert "fjärde vecka" in swedish.json()["text"].casefold()
+        _, text, done = chat(
+            employee,
+            f"What is the standard filter inspection interval for {code}?",
+            "bm25",
+            answer_mode="extractive",
+        )
+        assert "63 days" in text
+        assert any(c["document_id"] == record and c["page"] == 2 for c in done["citations"])
+    finally:
+        assert admin.delete(f"/api/documents/{record}").status_code in {204, 404}
+        wait_document(admin, record, "absent")
+
+
+def test_worker_recovers_a_stale_deletion(live):
+    from datetime import UTC, datetime, timedelta
+
+    from app.worker import recover_stale
+
+    login(live["admin"], "admin")
+    doc_id = str(uuid4())
+    with SessionLocal.begin() as store:
+        store.add(
+            Document(
+                id=doc_id,
+                tenant="demo-forge",
+                title="Stale deletion fixture",
+                title_key=doc_id,
+                version="1",
+                visibility="workspace",
+                status="deleting",
+                sha256=doc_id,
+                object_key=f"demo-forge/{doc_id}.pdf",
+                job_touched_at=datetime.now(UTC) - timedelta(minutes=21),
+            )
+        )
+    try:
+        assert recover_stale() >= 1
+        deadline = time.monotonic() + 40
+        while time.monotonic() < deadline:
+            with SessionLocal() as store:
+                if store.get(Document, doc_id) is None:
+                    return
+            time.sleep(0.5)
+        pytest.fail("Worker did not process the recovered deletion")
+    finally:
+        with SessionLocal.begin() as store:
+            doc = store.get(Document, doc_id)
+            if doc:
+                store.delete(doc)
+
+
+def test_scanned_table_answers_from_the_corresponding_row(live, scanned_table_pdf):
+    admin, employee = live["admin"], live["employee"]
+    login(admin, "admin")
+    login(employee, "employee")
+    code = "ST-" + str(uuid4().int % 10**8).zfill(8)
+    title = f"Synthetic table verification {code}"
+    admin.post("/api/equipment", json={"code": code, "name": title, "confirmed": True}).raise_for_status()
+    response = upload(admin, title, "1.0", scanned_table_pdf, code=code)
+    response.raise_for_status()
+    record = response.json()["id"]
+    try:
+        wait_document(admin, record)
+        page = employee.get(f"/api/documents/{record}/pages/2")
+        page.raise_for_status()
+        assert "| Intake filter | 63 days |" in page.json()["text"]
+        assert "| Drive belt | 1000 hours |" in page.json()["text"]
+        _, answer, done = chat(
+            employee, f"What is the intake filter interval on {code}?", "bm25", answer_mode="extractive"
+        )
+        assert "63 days" in answer and "1000 hours" not in answer
+        assert any(c["document_id"] == record and c["page"] == 2 for c in done["citations"])
+    finally:
+        assert admin.delete(f"/api/documents/{record}").status_code in {204, 404}
+        wait_document(admin, record, "absent")

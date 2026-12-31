@@ -1,0 +1,14 @@
+{
+  "postgres_counts": {
+    "documents": 72,
+    "pages": 141,
+    "chunks": 150,
+    "workspaces": 4
+  },
+  "postgres_rls_tables": {
+    "active": 11
+  },
+  "qdrant_points": 150,
+  "qdrant_named_vectors_and_payload_match": true,
+  "s3_objects_sha256_verified": 72
+}

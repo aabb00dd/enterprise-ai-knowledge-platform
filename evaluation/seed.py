@@ -3,17 +3,17 @@
 import argparse
 import json
 import time
-from pathlib import Path
 
 import httpx
 import pymupdf
 
-ROOT = Path(__file__).resolve().parent
+from evaluation.suites import ROOT, WORKSPACES, verify_stress_manifest, workspace_for
+
 DEFAULT_URL = "http://127.0.0.1:3000"
 
 
-def authenticate(client, role):
-    response = client.post("/api/auth/demo", json={"role": role})
+def authenticate(client, role, workspace="forge"):
+    response = client.post("/api/auth/demo", json={"role": role, "workspace": workspace})
     response.raise_for_status()
     return response
 
@@ -52,8 +52,8 @@ def get(client, path):
     return response.json()
 
 
-def seed(client, corpus, *, timeout=900, equipment_codes=None):
-    authenticate(client, "admin")
+def seed(client, corpus, *, timeout=900, equipment_codes=None, workspace="forge"):
+    authenticate(client, "admin", workspace)
     selected = set(equipment_codes or [entry["code"] for entry in corpus["equipment"]])
     current_equipment = {entry["code"] for entry in get(client, "/api/equipment")}
     for item in corpus["equipment"]:
@@ -109,16 +109,29 @@ def seed(client, corpus, *, timeout=900, equipment_codes=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default=DEFAULT_URL)
+    parser.add_argument("--suite", choices=("legacy", "stress"), default="legacy")
+    parser.add_argument(
+        "--workspace", choices=WORKSPACES, help="Defaults to forge for legacy and harbor for stress."
+    )
     parser.add_argument("--timeout", type=int, default=900)
     parser.add_argument("--equipment", action="append", help="Limit seeding to an asset. Can be repeated.")
     args = parser.parse_args()
-    corpus = json.loads((ROOT / "fixtures" / "corpus.json").read_text())
+    if args.suite == "stress":
+        verify_stress_manifest()
+    filename = "stress-corpus.json" if args.suite == "stress" else "corpus.json"
+    corpus = json.loads((ROOT / "fixtures" / filename).read_text())
     if args.equipment:
         unknown = set(args.equipment) - {item["code"] for item in corpus["equipment"]}
         if unknown:
             parser.error(f"Unknown equipment: {', '.join(sorted(unknown))}")
     with httpx.Client(base_url=args.url.rstrip("/"), timeout=30) as client:
-        seed(client, corpus, timeout=args.timeout, equipment_codes=args.equipment)
+        seed(
+            client,
+            corpus,
+            timeout=args.timeout,
+            equipment_codes=args.equipment,
+            workspace=workspace_for(args.suite, args.workspace),
+        )
 
 
 if __name__ == "__main__":

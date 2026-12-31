@@ -18,7 +18,7 @@ Open [the workspace](http://localhost:3000) and choose a synthetic employee or a
 
 For an OIDC-only local workspace, omit `--demo` when generating a new configuration or set `ENABLE_DEMO_AUTH=false` before starting the API. Use Keycloak's printed local URL and the generated credentials in your private `.env` to manage the realm. A production identity provider must supply signed workspace and role claims and register the exact callback URI.
 
-To run Ollama selection on the same machine, start and pull the chosen model, set `GENERATION_MODE=ollama`, and recreate the API. The hosted option requires an HTTPS OpenAI-compatible endpoint, a model identifier, and an API key in private configuration.
+To enable genuine Ollama synthesis on the same machine, start and pull the chosen model, set `GENERATION_MODE=ollama`, and recreate the API. The hosted option requires an HTTPS OpenAI-compatible endpoint, a model identifier, and an API key in private configuration.
 
 ```sh
 docker compose --profile ollama up -d ollama
@@ -27,12 +27,12 @@ docker compose exec ollama ollama pull qwen2.5:1.5b
 docker compose up -d --force-recreate api
 ```
 
-For local observability, see [verification and configuration](docs/verification.md). For optional Docling conversion, set `INCLUDE_DOCLING=true` and `PROCESSOR=docling` in the private environment and rebuild.
+Select Extractive or Generative in the assistant. The server validates generated text against authorized evidence and can serve an extractive answer if synthesis is unavailable or rejected. See [runtime verification](docs/verification.md), [OCR and optional Docling setup](docs/ingestion.md), and [backup and recovery](docs/operations.md).
 
 ## Capabilities
 
 - Upload, version, reindex and delete PDFs with background progress, visibility rules and page citations.
-- Retrieve through BM25, multilingual dense vectors, rank fusion, query expansion and cross-encoder reranking.
+- Retrieve through Qdrant sparse vectors with BM25-style term weighting, multilingual dense vectors, rank fusion, query expansion and cross-encoder reranking.
 - Ask bilingual questions, inspect cited page text, compare versions, and see insufficient-evidence or conflict results.
 - Run a bounded LangGraph workflow for evidence search, validated arithmetic, authorized equipment and maintenance lookup, and a downloadable report.
 - Use role-based workspace and document permissions across the conversation history, API and read-only MCP tools.
@@ -43,8 +43,8 @@ For local observability, see [verification and configuration](docs/verification.
 | Web | React, TypeScript, Tailwind CSS, Vite |
 | API and identity | FastAPI, OpenAPI, Authlib OIDC, Keycloak, Redis sessions |
 | Persistence | PostgreSQL, Alembic, Qdrant, SeaweedFS S3 |
-| Ingestion and retrieval | Celery, Redis, PyMuPDF, optional Docling, Sentence Transformers, BM25, reciprocal rank fusion, cross-encoder |
-| Assistant | LangGraph, extractive selection, optional Ollama and hosted model selection |
+| Ingestion and retrieval | Celery, Redis, PyMuPDF, Tesseract, optional Docling, Sentence Transformers, Qdrant sparse retrieval, reciprocal rank fusion, cross-encoder |
+| Assistant | LangGraph, extractive evidence, grounded Ollama synthesis and an HTTPS hosted adapter |
 | Evaluation and operations | Held-out benchmark, optional RAGAS and Langfuse, pytest, Vitest, Playwright, Docker Compose, GitHub Actions |
 
 ```mermaid
@@ -67,7 +67,11 @@ Detailed retrieval, agent, data and authentication diagrams are in [architecture
 
 The benchmark uses 170 labeled synthetic questions, including a 51-question held-out split with equipment absent from the development set. The suite measures ranking, evidence citations, response quality and latency, refusals and permission outcomes along six retrieval paths. See [evaluation](docs/evaluation.md) for reproduction and results, and [verification](docs/verification.md) for tests and runtime evidence.
 
-The held-out run measured 306 responses. All six strategies reached 100% Recall@5. BM25 and hybrid reached 100% on the fixture correctness checks, and dense retrieval reached 94.1%. Mean retrieval time was 7.2 ms for BM25, 32.6 ms for hybrid and 840.1 ms for the LangGraph path. These figures describe the synthetic fixture and the measured runtime.
+The original Fieldwork run measured 306 extractive responses across six strategies. The newer stress suite measured 96 extractive responses across 16 harder held-out questions and 48 paired generation requests across eight questions. Extractive Recall@5 ranged from 95% to 100%, while answer correctness ranged from 50% to 56%. The generation trial served 12 genuine Ollama answers and recorded the extractive outcomes for the other requests. A bounded RAGAS sample scored one generated answer at 0.50 faithfulness. [Evaluation, measured artifacts and limitations](docs/evaluation.md)
+
+In a 48-request, four-client run across two workspaces, lexical search P95 was 143 ms with Qdrant sparse vectors and 682 ms with the previous per-query BM25 construction. All responses stayed within their authorized workspace. [Concurrent load measurements](docs/verification.md)
+
+The manual quality follow-up raised correctness from 20% to 40% when replaying the original hybrid page ranks. On a fresh 12-question holdout, extractive correctness remained 5/12 and generation-request correctness improved from 4/12 to 5/12. Genuine generation on the small CPU model fell from 2/12 to 1/12. The ruled-table OCR path preserves cell boundaries and page citations. [Follow-up benchmarks and RAGAS rubrics](docs/evaluation.md#manual-answer-quality-follow-up)
 
 ![Fieldwork answering a maintenance question with page references](docs/screenshots/knowledge-assistant.png)
 
