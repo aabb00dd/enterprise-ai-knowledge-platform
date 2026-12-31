@@ -1,0 +1,8 @@
+{
+  "suite": "fieldwork-manuals-model-v1",
+  "files": {
+    "data/manuals-model-heldout.jsonl": "bc78332d7620f6ea4faafa06a9e116542801a7f6dba85e77428db93cfd864993",
+    "data/manuals-quality-dev.jsonl": "f0d243428ea7a960dc23c9337f0e57cb029db811fd6a40d90193dd9b213e7887",
+    "fixtures/manuals-quality-corpus.json": "ab6c03b65a7eb6bf946412df187b37b4a1b4a2b2d32d991c0c14f86c4d001ae4"
+  }
+}

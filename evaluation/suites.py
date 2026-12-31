@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SUITES = ("legacy", "stress", "manuals", "manuals-quality")
+SUITES = ("legacy", "stress", "manuals", "manuals-quality", "manuals-model")
 WORKSPACES = ("forge", "harbor", "public")
 STRESS_FILES = ("fixtures/stress-corpus.json", "data/stress-dev.jsonl", "data/stress-heldout.jsonl")
 
@@ -35,8 +35,25 @@ def verify_quality_manifest():
     )
 
 
+def verify_model_manifest():
+    return verify_manifest(
+        "manuals-model",
+        (
+            "data/manuals-model-heldout.jsonl",
+            "data/manuals-quality-dev.jsonl",
+            "fixtures/manuals-quality-corpus.json",
+        ),
+    )
+
+
 def workspace_for(suite, workspace=None):
     return (
         workspace
-        or {"legacy": "forge", "stress": "harbor", "manuals": "public", "manuals-quality": "public"}[suite]
+        or {
+            "legacy": "forge",
+            "stress": "harbor",
+            "manuals": "public",
+            "manuals-quality": "public",
+            "manuals-model": "public",
+        }[suite]
     )

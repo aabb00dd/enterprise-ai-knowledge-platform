@@ -19,6 +19,7 @@ from evaluation.suites import (
     ROOT,
     SUITES,
     WORKSPACES,
+    verify_model_manifest,
     verify_quality_manifest,
     verify_stress_manifest,
     workspace_for,
@@ -353,7 +354,7 @@ def benchmark(
             ).encode()
         ).hexdigest()
         completed = load_checkpoint(checkpoint, profile)
-        warmup = load_questions("dev", suite)[0]
+        warmup = load_questions("dev", "manuals-quality" if suite == "manuals-model" else suite)[0]
         for strategy in strategies:
             search(employee, warmup, strategy, limit)
         for i, row in enumerate(rows):
@@ -431,6 +432,8 @@ def main():
         parser.error("--sample must be positive")
     if args.stratify and args.sample is None:
         parser.error("--stratify requires --sample")
+    if args.suite == "manuals-model" and args.split != "heldout":
+        parser.error("The model comparison reuses manuals-quality for development")
     if args.answer_mode and not args.chat:
         parser.error("--answer-mode requires --chat")
     if args.request_timeout <= 0:
@@ -438,9 +441,11 @@ def main():
     historical = ROOT / "results" / "benchmark.json"
     if args.output.resolve() == historical.resolve() and historical.exists():
         parser.error("Use --output with a distinct path to preserve the published baseline.")
-    manifest_check = {"stress": verify_stress_manifest, "manuals-quality": verify_quality_manifest}.get(
-        args.suite
-    )
+    manifest_check = {
+        "stress": verify_stress_manifest,
+        "manuals-quality": verify_quality_manifest,
+        "manuals-model": verify_model_manifest,
+    }.get(args.suite)
     manifest = manifest_check() if manifest_check else None
     workspace = workspace_for(args.suite, args.workspace)
     rows = select_sample(load_questions(args.split, args.suite), args.sample, args.stratify)
