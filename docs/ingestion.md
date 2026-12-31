@@ -37,3 +37,7 @@ API_BASE_URL=http://localhost:3000 uv run --no-sync pytest -q backend/tests/test
 ## Pillow advisory scope
 
 The standard deployed profile uses PyMuPDF and the Tesseract executable without Pillow. Pillow remains a transitive dependency of the optional Docling profile and the development plotting environment. The upstream advisory lists affected versions through 13.0.0 and lists no fixed release, and PyPI listed 13.0.0 as the latest release during review. The advisory affects the ImageMath integer arithmetic interface. Fieldwork exposes PDF ingestion and routes image-only pages through Tesseract even when Docling is enabled. The reviewed PDF path contains no ImageMath expression evaluation and the live mixed-page Docling run left that module unloaded. The dependency advisory remains open for the optional installation. [Upstream advisory](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9)
+
+## Ruled tables on scanned pages
+
+The offline PDF parser detects intersecting horizontal and vertical rules in bounded monochrome rasters. It removes the recognized rules before a single Tesseract OCR pass, maps words back to their cell coordinates, and preserves column labels and row boundaries. When the rule geometry or OCR content is ambiguous the parser retains plain recognized text. The live integration regression uploads a raster-only maintenance table and verifies the row-specific 63-day value and citation to physical page 2. Unruled tables, merged cells, rotated scans and heavily degraded lines are outside the verified scope.

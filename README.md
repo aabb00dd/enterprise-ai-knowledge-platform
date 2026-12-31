@@ -71,6 +71,8 @@ The original Fieldwork run measured 306 extractive responses across six strategi
 
 In a 48-request, four-client run across two workspaces, lexical search P95 was 143 ms with Qdrant sparse vectors and 682 ms with the previous per-query BM25 construction. All responses stayed within their authorized workspace. [Concurrent load measurements](docs/verification.md)
 
+The manual quality follow-up raised correctness from 20% to 40% when replaying the original hybrid page ranks. On a fresh 12-question holdout, extractive correctness remained 5/12 and generation-request correctness improved from 4/12 to 5/12. Genuine generation on the small CPU model fell from 2/12 to 1/12. The ruled-table OCR path preserves cell boundaries and page citations. [Follow-up benchmarks and RAGAS rubrics](docs/evaluation.md#manual-answer-quality-follow-up)
+
 ![Fieldwork answering a maintenance question with page references](docs/screenshots/knowledge-assistant.png)
 
 The archived BTH results used university course slides and a different grading method. They are reported separately in [the coursework audit](docs/audit-and-plan.md).

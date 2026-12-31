@@ -67,6 +67,12 @@ The complete live API and PostgreSQL suite passed seven tests, including browser
 
 The project owner manually verified the external hosted LLM integration and reported it as complete. Provider details, request payloads and metrics were not supplied. The automated HTTPS wire smoke below separately verifies the OpenAI-compatible adapter using a local Ollama backend.
 
+## Manual quality and ruled scans
+
+Forty local Python and evaluation tests passed with one optional-profile skip. The hosted Compose integration checked eight live cases, including a raster-only ruled table whose intake filter row produced a 63-day answer and a physical page 2 citation. The four compatible Dependabot merges and the source changes passed GitHub Actions. [Fieldwork QA run](https://github.com/aabb00dd/enterprise-ai-knowledge-platform/actions/runs/52886197292)
+
+GitHub signed the portfolio update with the authenticated repository owner account. Preview and production Vercel deployments completed after the signed update, and the published case-study page returned HTTP 200 with the expected title. [Portfolio pull request](https://github.com/aabb00dd/aabb00dd.github.io/pull/11) · [Published case study](https://aabb00dd.github.io/projects/fieldwork/)
+
 ## Grounded generation and ingestion
 
 - The application answered “45 days” with one physical page citation through Ollama 0.13.5 and Qwen2.5 0.5B. The request produced 82 model tokens, 50.9 seconds of end-to-end latency and $0 in provider charges. The paired stress run contains 12 generated answers. A Swedish smoke answered “45 dagar” in 37.8 seconds and cited physical page 3, using 105 tokens. A development smoke synthesized the replacement part and inspection interval from two separate physical pages, using 134 tokens in 67.9 seconds. [Direct Ollama evidence](evidence/ollama-grounded-smoke.json) · [Swedish Ollama evidence](evidence/ollama-swedish-smoke.json) · [Two-source development evidence](evidence/ollama-multisource-smoke.json) · [Paired benchmark](../evaluation/results/stress-answer-modes.json)

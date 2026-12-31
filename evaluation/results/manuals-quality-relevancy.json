@@ -1,0 +1,107 @@
+{
+  "method": "Cosine similarity with pinned multilingual embeddings. A relevancy proxy without an entailment threshold.",
+  "embedding_model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "embedding_revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+  "input_summary_sha256": {
+    "manuals-quality-final-extractive.json": "f0b63c2e5cf1640b708ba523e566c9a30b26cec8a2cae54dc7a5af0a504fd4dd",
+    "manuals-quality-final-generative.json": "945ca56c507673a6e734818136ca3f3cc46c362034cf64273c30880f2d45859c"
+  },
+  "paired_answerable_and_answered_cases": 6,
+  "unique_embedded_texts": 19,
+  "mean": {
+    "extractive": {
+      "question_answer_cosine": 0.595401,
+      "reference_answer_cosine": 0.549501
+    },
+    "generative_request": {
+      "question_answer_cosine": 0.557257,
+      "reference_answer_cosine": 0.534989
+    }
+  },
+  "cases": [
+    {
+      "id": "quality-h1",
+      "strategy": "hybrid",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.513546,
+        "reference_answer_cosine": 0.586351
+      },
+      "generative_request": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.513546,
+        "reference_answer_cosine": 0.586351
+      }
+    },
+    {
+      "id": "quality-h2",
+      "strategy": "hybrid",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.60445,
+        "reference_answer_cosine": 0.460194
+      },
+      "generative_request": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.60445,
+        "reference_answer_cosine": 0.460194
+      }
+    },
+    {
+      "id": "quality-h3",
+      "strategy": "hybrid",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.772315,
+        "reference_answer_cosine": 0.385027
+      },
+      "generative_request": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.772315,
+        "reference_answer_cosine": 0.385027
+      }
+    },
+    {
+      "id": "quality-h4",
+      "strategy": "hybrid",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.83724,
+        "reference_answer_cosine": 0.721821
+      },
+      "generative_request": {
+        "served_answer_mode": "generative",
+        "question_answer_cosine": 0.608374,
+        "reference_answer_cosine": 0.634747
+      }
+    },
+    {
+      "id": "quality-h5",
+      "strategy": "hybrid",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.555186,
+        "reference_answer_cosine": 0.774837
+      },
+      "generative_request": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.555186,
+        "reference_answer_cosine": 0.774837
+      }
+    },
+    {
+      "id": "quality-h11",
+      "strategy": "hybrid",
+      "extractive": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.289669,
+        "reference_answer_cosine": 0.368779
+      },
+      "generative_request": {
+        "served_answer_mode": "extractive",
+        "question_answer_cosine": 0.289669,
+        "reference_answer_cosine": 0.368779
+      }
+    }
+  ]
+}

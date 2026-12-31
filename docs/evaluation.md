@@ -176,3 +176,48 @@ uv run --no-sync python -m evaluation.benchmark --suite manuals --split heldout 
 ```
 
 The supplemental run executed **30 extractive answers** across five held-out questions and six strategies. Every strategy reached 100% Recall@5, 20% fixture correctness and 25% citation accuracy. The answer path frequently failed to use the retrieved manual evidence, especially across documents and for paraphrased or Swedish formulations. The small public corpus is a reproducible quality check. [Public manual aggregates](../evaluation/results/manuals-extractive.json) · [Per-case evidence](../evaluation/results/manuals-extractive-cases.jsonl)
+
+## Manual answer quality follow-up
+
+The new [manuals-quality manifest](../evaluation/data/manuals-quality-manifest.json) froze five development questions and 12 held-out questions before passage-selection changes. The labeled pages are disjoint between splits. Both revisions queried the same seven pinned public manual excerpts and used the same `hybrid` route and Qwen2.5 0.5B model. Earlier held-out results were excluded from development. The archived 20% public-manual result remains in its original section.
+
+| Measure on the fresh holdout | Before | After |
+| --- | ---: | ---: |
+| Extractive correctness | 5/12 | 5/12 |
+| Generative-request correctness, including fallback | 4/12 | 5/12 |
+| Validated genuine generation | 2/12 | 1/12 |
+| Hybrid Recall@5 | 100% | 100% |
+| Citation accuracy | 40% | 40% |
+| Refusal accuracy on two negative cases | 100% | 100% |
+| Generative request P95 | 44.6 s | 90.2 s |
+
+The first candidate improved the development scores from 3/5 to 5/5. Its conciser answers improved the judged fixture result for generation requests, while the actual generation acceptance rate and latency regressed with this small CPU model. A separate [five-case historical replay](../evaluation/results/manuals-quality-historical-replay.json) reused the exact saved hybrid page ranks and raised extractive correctness from 1/5 to 2/5. This is a fixed-retrieval diagnostic on the older split. [Fresh extractive results](../evaluation/results/manuals-quality-final-extractive.json) · [Fresh generation results](../evaluation/results/manuals-quality-final-generative.json)
+
+```sh
+uv run --no-sync python -m evaluation.public_manuals --quality
+uv run --no-sync python -m evaluation.benchmark --suite manuals-quality --strategy hybrid \
+  --split heldout --chat --answer-mode extractive --output .local/manuals-quality-extractive.json
+uv run --no-sync python -m evaluation.benchmark --suite manuals-quality --strategy hybrid \
+  --split heldout --chat --answer-mode generative --expect-generation ollama \
+  --checkpoint .local/manuals-quality-generation-checkpoint.json --output .local/manuals-quality-generation.json
+PYTHONPATH=backend uv run --no-sync python -m evaluation.replay_public_manuals \
+  --output .local/manuals-quality-historical-replay.json
+```
+
+### RAGAS rubric results
+
+RAGAS 0.3.9 ran three explicitly defined rubrics on 12 answer executions from the six held-out questions both modes answered. Seven distinct responses passed a literal citation-span check and five repetitions reused its result. Both requested modes scored 1.000 on that evidence measure and 0.500 on labeled correctness. Mean multilingual question-to-answer cosine was 0.595 for extractive mode and 0.557 for generation requests. The latter includes extractive fallbacks. These measures establish citation support and lexical fixture correctness on the paired subset. They do not measure unrestricted semantic entailment or general relevance.
+
+The initial all-LLM rubric did not calibrate reliably. The larger local judge timed out on one calibration example and gave partial correctness to a contradicted answer on the other. The reported run uses reproducible label and embedding rubrics. Its faithfulness rubric has an optional structured local entailment path for nonverbatim answers. No entailment judge was needed for the evaluated subset. Keep these scores separate from the earlier standard RAGAS Faithfulness estimate. [Rubric results](../evaluation/results/manuals-quality-ragas.json) · [Local judge calibration](evidence/ragas-judge-calibration.json)
+
+```sh
+PYTHONPATH=backend uv run --no-sync python -m evaluation.relevancy \
+  --extractive evaluation/results/manuals-quality-final-extractive.json \
+  --generative evaluation/results/manuals-quality-final-generative.json \
+  --output .local/manuals-quality-relevancy.json
+uv run --extra ragas python -m evaluation.ragas_rubric \
+  --cases evaluation/results/manuals-quality-final-extractive-cases.jsonl \
+  --cases evaluation/results/manuals-quality-final-generative-cases.jsonl \
+  --relevancy .local/manuals-quality-relevancy.json \
+  --output .local/manuals-quality-ragas.json
+```

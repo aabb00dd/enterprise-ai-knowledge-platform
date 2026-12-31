@@ -1,0 +1,89 @@
+{
+  "method": "Extractive answer-stage replay with identical saved hybrid page ranks and authorized page text from the historical three-document corpus.",
+  "baseline_revision": "e97b722",
+  "strategy": "hybrid",
+  "cases": 5,
+  "mean": {
+    "before": 0.2,
+    "after": 0.4
+  },
+  "rows": [
+    {
+      "id": "manuals-heldout-01",
+      "before": {
+        "status": "insufficient",
+        "answer_correctness": false,
+        "cited_sources": []
+      },
+      "after": {
+        "status": "insufficient",
+        "answer_correctness": false,
+        "cited_sources": []
+      }
+    },
+    {
+      "id": "manuals-heldout-02",
+      "before": {
+        "status": "insufficient",
+        "answer_correctness": false,
+        "cited_sources": []
+      },
+      "after": {
+        "status": "insufficient",
+        "answer_correctness": false,
+        "cited_sources": []
+      }
+    },
+    {
+      "id": "manuals-heldout-03",
+      "before": {
+        "status": "insufficient",
+        "answer_correctness": false,
+        "cited_sources": []
+      },
+      "after": {
+        "status": "insufficient",
+        "answer_correctness": false,
+        "cited_sources": []
+      }
+    },
+    {
+      "id": "manuals-heldout-04",
+      "before": {
+        "status": "answered",
+        "answer_correctness": false,
+        "cited_sources": [
+          [
+            "NIOSH 2009\u2013113 Student Manual Tables",
+            "2009",
+            1
+          ]
+        ]
+      },
+      "after": {
+        "status": "answered",
+        "answer_correctness": true,
+        "cited_sources": [
+          [
+            "NIOSH 2009\u2013113 Student Manual Tables",
+            "2009",
+            1
+          ]
+        ]
+      }
+    },
+    {
+      "id": "manuals-heldout-05",
+      "before": {
+        "status": "insufficient",
+        "answer_correctness": true,
+        "cited_sources": []
+      },
+      "after": {
+        "status": "insufficient",
+        "answer_correctness": true,
+        "cited_sources": []
+      }
+    }
+  ]
+}
