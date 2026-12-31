@@ -4,7 +4,7 @@ Fieldwork is an industrial documentation assistant. It helps teams retrieve main
 
 A synthetic equipment fleet includes service manuals, shift handbooks, conflicting policies, archived revisions and restricted memos. The demo can answer “What maintenance is recommended for machine M-204, when was it last serviced, and which documentation supports the recommendation?” The answer combines accessible passages with the equipment maintenance register.
 
-## Run locally
+## Installation and local demo
 
 Use Docker Compose v2 and a Linux amd64 runtime. The first run downloads container images and the open embedding models. The default answer mode uses local extractive selection and requires no API key or subscription.
 
@@ -29,7 +29,7 @@ docker compose up -d --force-recreate api
 
 Select Extractive or Generative in the assistant. The server validates generated text against authorized evidence and can serve an extractive answer if synthesis is unavailable or rejected. See [runtime verification](docs/verification.md), [OCR and optional Docling setup](docs/ingestion.md), and [backup and recovery](docs/operations.md).
 
-## Capabilities
+## Main functionality
 
 - Upload, version, reindex and delete PDFs with background progress, visibility rules and page citations.
 - Retrieve through Qdrant sparse vectors with BM25-style term weighting, multilingual dense vectors, rank fusion, query expansion and cross-encoder reranking.
@@ -37,6 +37,8 @@ Select Extractive or Generative in the assistant. The server validates generated
 - Run a bounded LangGraph workflow for evidence search, validated arithmetic, authorized equipment and maintenance lookup, and a downloadable report.
 - Use role-based workspace and document permissions across the conversation history, API and read-only MCP tools.
 - Review audit activity, answer feedback and the measured retrieval comparison from the frontend.
+
+### Technology stack
 
 | Layer | Components |
 | --- | --- |
@@ -46,6 +48,8 @@ Select Extractive or Generative in the assistant. The server validates generated
 | Ingestion and retrieval | Celery, Redis, PyMuPDF, Tesseract, optional Docling, Sentence Transformers, Qdrant sparse retrieval, reciprocal rank fusion, cross-encoder |
 | Assistant | LangGraph, extractive evidence, grounded Ollama synthesis and an HTTPS hosted adapter |
 | Evaluation and operations | Held-out benchmark, optional RAGAS and Langfuse, pytest, Vitest, Playwright, Docker Compose, GitHub Actions |
+
+### Architecture
 
 ```mermaid
 flowchart LR
@@ -63,7 +67,7 @@ flowchart LR
 
 Detailed retrieval, agent, data and authentication diagrams are in [architecture](docs/architecture.md). Publication scope and mitigations are in [security](docs/security.md). [MCP integration](docs/mcp.md) includes a client example.
 
-## Evaluation and evidence
+## Verified results
 
 The benchmark uses 170 labeled synthetic questions, including a 51-question held-out split with equipment absent from the development set. The suite measures ranking, evidence citations, response quality and latency, refusals and permission outcomes along six retrieval paths. See [evaluation](docs/evaluation.md) for reproduction and results, and [verification](docs/verification.md) for tests and runtime evidence.
 
@@ -77,6 +81,34 @@ The manual quality follow-up raised correctness from 20% to 40% when replaying t
 
 The archived BTH results used university course slides and a different grading method. They are reported separately in [the coursework audit](docs/audit-and-plan.md).
 
+## Testing
+
+From the repository root, install the locked Python and frontend dependencies, then run the same unit, lint and build checks used by CI:
+
+```sh
+uv sync --locked
+uv run --no-sync pytest -m "not integration"
+uv run --no-sync ruff check backend evaluation
+npm --prefix frontend ci
+npm --prefix frontend test
+npm --prefix frontend run build
+```
+
+The live API, database, and browser checks require Docker Compose and are described in [the CI workflow](.github/workflows/ci.yml) and [runtime verification](docs/verification.md).
+
+## Deployment
+
+Docker Compose is provided for local and demonstration use; this repository does not include a production deployment manifest. A production operator must configure a trusted OIDC provider, HTTPS origins, private service networking and secrets, and suitable worker isolation. Review [security boundaries](docs/security.md) and [backup and recovery](docs/operations.md) before exposing an installation.
+
+## Known limitations
+
+- Published evaluation results use small, public synthetic fixtures and do not establish generalization to operational industrial data. Independent domain review and testing on the intended corpus are necessary, especially for high-consequence answers.
+- Local CPU generation can be slow and may fall back to extractive answers. The measured generation acceptance and correctness results are limited to the documented models and test sets.
+- PDF parsing runs in a bounded subprocess but shares the worker's filesystem identity. Deployments accepting arbitrary external uploads need additional worker isolation and an organization-approved malware analysis service.
+- The optional Docling and development profiles include an upstream Pillow advisory with no patched version; the default deployment excludes Pillow. See the [advisory scope](docs/ingestion.md#pillow-advisory-scope).
+
+See [release notes](RELEASE_NOTES.md) for the proposed version and release verification checklist.
+
 ## Attribution
 
-The retrieval project adapts the reciprocal rank fusion routine from BTH DV2658 Project 2520 by Abdalrahman Mohammed and Casper Aborres. The original MIT notice is preserved in [LICENSES/BTH-MIT.txt](LICENSES/BTH-MIT.txt). Fieldwork is released under [AGPL-3.0-or-later](LICENSE) to align with the default PyMuPDF distribution. See [NOTICE](NOTICE), [the source coursework](https://github.com/aabb00dd/BTH-Engineering-Coursework/tree/f998735e5a53d10a903cf1e5637bc769e56f6fa8/Python/generative-ai/hybrid-rag) and [CONTRIBUTING.md](CONTRIBUTING.md).
+Fieldwork is copyright © 2026 aabb00dd and released under [AGPL-3.0-or-later](LICENSE), consistent with the default PyMuPDF distribution. The retrieval project adapts the reciprocal rank fusion routine from BTH DV2658 Project 2520 by Abdalrahman Mohammed and Casper Aborres. The original MIT notice is preserved in [LICENSES/BTH-MIT.txt](LICENSES/BTH-MIT.txt). See [NOTICE](NOTICE), [the source coursework](https://github.com/aabb00dd/BTH-Engineering-Coursework/tree/f998735e5a53d10a903cf1e5637bc769e56f6fa8/Python/generative-ai/hybrid-rag) and [CONTRIBUTING.md](CONTRIBUTING.md).
