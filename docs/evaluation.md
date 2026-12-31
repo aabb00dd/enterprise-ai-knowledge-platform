@@ -221,3 +221,7 @@ uv run --extra ragas python -m evaluation.ragas_rubric \
   --relevancy .local/manuals-quality-relevancy.json \
   --output .local/manuals-quality-ragas.json
 ```
+
+### Local model coverage probe
+
+A separate six-question holdout compared Qwen2.5 0.5B and 1.5B at the same timeout and context budget. Both runs retrieved the labeled pages within five results. The evidence gate declined all five answerable paraphrases and appropriately declined the unsupported question. Neither run sent a provider request, so this probe identifies an answer-selection bottleneck. It yields no performance comparison between model weights. [Probe manifest](../evaluation/data/manuals-model-manifest.json) · [0.5B run](../evaluation/results/manuals-model-0.5b.json) · [1.5B run](../evaluation/results/manuals-model-1.5b.json)
