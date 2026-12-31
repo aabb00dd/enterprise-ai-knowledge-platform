@@ -15,7 +15,14 @@ from pathlib import Path
 import httpx
 
 from evaluation.seed import DEFAULT_URL, authenticate
-from evaluation.suites import ROOT, SUITES, WORKSPACES, verify_stress_manifest, workspace_for
+from evaluation.suites import (
+    ROOT,
+    SUITES,
+    WORKSPACES,
+    verify_quality_manifest,
+    verify_stress_manifest,
+    workspace_for,
+)
 
 STRATEGIES = ("bm25", "dense", "hybrid", "rerank", "rewrite", "agent")
 ANSWER_MODES = ("extractive", "generative")
@@ -431,7 +438,10 @@ def main():
     historical = ROOT / "results" / "benchmark.json"
     if args.output.resolve() == historical.resolve() and historical.exists():
         parser.error("Use --output with a distinct path to preserve the published baseline.")
-    manifest = verify_stress_manifest() if args.suite == "stress" else None
+    manifest_check = {"stress": verify_stress_manifest, "manuals-quality": verify_quality_manifest}.get(
+        args.suite
+    )
+    manifest = manifest_check() if manifest_check else None
     workspace = workspace_for(args.suite, args.workspace)
     rows = select_sample(load_questions(args.split, args.suite), args.sample, args.stratify)
     strategies = tuple(dict.fromkeys(args.strategy)) if args.strategy else STRATEGIES

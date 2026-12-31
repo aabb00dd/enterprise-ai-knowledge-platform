@@ -5,20 +5,38 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-SUITES = ("legacy", "stress", "manuals")
+SUITES = ("legacy", "stress", "manuals", "manuals-quality")
 WORKSPACES = ("forge", "harbor", "public")
 STRESS_FILES = ("fixtures/stress-corpus.json", "data/stress-dev.jsonl", "data/stress-heldout.jsonl")
 
 
-def verify_stress_manifest():
-    manifest = json.loads((ROOT / "data/stress-manifest.json").read_text())
-    if set(manifest["files"]) != set(STRESS_FILES):
-        raise ValueError("Stress fixture manifest has an unexpected file list")
+def verify_manifest(suite, files):
+    manifest = json.loads((ROOT / f"data/{suite}-manifest.json").read_text())
+    if set(manifest["files"]) != set(files):
+        raise ValueError("Fixture manifest has an unexpected file list")
     for path, digest in manifest["files"].items():
         if hashlib.sha256((ROOT / path).read_bytes()).hexdigest() != digest:
-            raise ValueError(f"Frozen stress fixture differs from its manifest: {path}")
+            raise ValueError(f"Frozen fixture differs from its manifest: {path}")
     return manifest
 
 
+def verify_stress_manifest():
+    return verify_manifest("stress", STRESS_FILES)
+
+
+def verify_quality_manifest():
+    return verify_manifest(
+        "manuals-quality",
+        (
+            "fixtures/manuals-quality-corpus.json",
+            "data/manuals-quality-dev.jsonl",
+            "data/manuals-quality-heldout.jsonl",
+        ),
+    )
+
+
 def workspace_for(suite, workspace=None):
-    return workspace or {"legacy": "forge", "stress": "harbor", "manuals": "public"}[suite]
+    return (
+        workspace
+        or {"legacy": "forge", "stress": "harbor", "manuals": "public", "manuals-quality": "public"}[suite]
+    )

@@ -2,13 +2,14 @@
 
 import argparse
 import hashlib
+import json
 import time
 
 import httpx
 import pymupdf
 
 from evaluation.seed import DEFAULT_URL, authenticate, get, post
-from evaluation.suites import ROOT
+from evaluation.suites import ROOT, verify_quality_manifest
 
 SOURCES = {
     "osha": (
@@ -64,13 +65,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--originals", type=type(ROOT), default=ROOT.parent / ".local" / "public-manuals")
+    parser.add_argument("--quality", action="store_true", help="Add the frozen quality evaluation excerpts.")
     args = parser.parse_args()
+    docs = DOCUMENTS
+    if args.quality:
+        verify_quality_manifest()
+        fixture = json.loads((ROOT / "fixtures/manuals-quality-corpus.json").read_text())
+        docs += tuple((*entry, False, "workspace") for entry in fixture)
     sources = {name: fetch(args.originals, name) for name in SOURCES}
-    expected = {(title, version) for _, title, version, *_ in DOCUMENTS}
+    expected = {(title, version) for _, title, version, *_ in docs}
     with httpx.Client(base_url=args.url.rstrip("/"), timeout=60) as client:
         authenticate(client, "admin", "public")
         existing = {(entry["title"], entry["version"]) for entry in get(client, "/api/documents")}
-        for name, title, version, source_pages, scanned, visibility in DOCUMENTS:
+        for name, title, version, source_pages, scanned, visibility in docs:
             if (title, version) not in existing:
                 data = excerpts(sources[name], source_pages, scanned)
                 post(
