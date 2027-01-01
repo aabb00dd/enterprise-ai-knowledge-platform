@@ -1,49 +1,46 @@
-# Release notes
+# Fieldwork v0.2.0 — release notes
 
-## Recommended version
+## Release scope
 
-Recommend **0.2.0** as the next minor pre-1.0 release. The project currently declares version `0.1.0` in `pyproject.toml`; this recommendation does not itself change the package version or announce a published release.
+Fieldwork v0.2.0 is a **pre-1.0 portfolio/demo release** of the enterprise AI knowledge platform. It is not a claim of production readiness for high-consequence industrial operations.
 
-## Changes in this release preparation
+This release formalizes the existing validated implementation, aligns the backend and frontend versions, and records the known limitations. No new application functionality or dependency upgrades are included in this release commit.
 
-- Standardized the README sections and added direct testing, deployment-scope, and known-limitations guidance while retaining its measured results and architecture information.
-- Added the 2026 `aabb00dd` copyright notice to the AGPL license file without changing the AGPL terms or removing third-party attribution.
-- Added this release checklist. No application code, dependencies, or runtime behavior changed.
+## Included capabilities
+
+- Multilingual English/Swedish document ingestion and hybrid retrieval with Qdrant.
+- Page-level evidence citations, extractive fallbacks, and optional grounded LLM generation.
+- LangGraph workflow orchestration and read-only MCP tools.
+- OIDC/Keycloak authentication, tenant-aware authorization, and PostgreSQL row-level security.
+- Asynchronous document processing via Celery/Redis, S3-compatible storage, and PDF/OCR workflows.
+- React/TypeScript frontend, Docker Compose demo environment, monitoring hooks, and evaluation tooling.
+- Automated Python, frontend, integration, Playwright, dependency and secret-scan checks.
+
+## Version changes
+
+- Python project: `pyproject.toml` → `0.2.0`.
+- Frontend: `frontend/package.json` → `0.2.0`.
+- Lockfile metadata: `uv.lock` and `frontend/package-lock.json` synchronized without changing third-party dependency versions.
 
 ## Verification
 
-Run the existing checks from the repository root:
+The preceding main-branch commit (`f127ee4`) passed all CI jobs on December 31, 2026: [successful CI run](https://github.com/aabb00dd/enterprise-ai-knowledge-platform/actions/runs/53002106787). That run is **not** a substitute for validating the final v0.2.0 commit.
 
-```sh
-uv sync --locked
-uv run --no-sync pytest -m "not integration"
-uv run --no-sync ruff check backend evaluation
-npm --prefix frontend ci
-npm --prefix frontend test
-npm --prefix frontend run build
-./scripts/configure-local.sh --demo
-docker compose config --quiet
-docker compose up -d --build --wait --wait-timeout 360
-export API_BASE_URL=http://localhost:3000
-curl --fail --retry 5 --retry-connrefused "$API_BASE_URL/healthz"
-curl --fail "$API_BASE_URL/readyz"
-curl --fail http://localhost:8180/realms/knowledge/.well-known/openid-configuration
-uv run --no-sync pytest -m integration
-uv run --no-sync python -m evaluation.seed --url "$API_BASE_URL" --equipment M-204
-npm --prefix frontend ci
-(cd frontend && npx playwright install --with-deps chromium)
-npm --prefix frontend run e2e
-docker compose down --volumes
-```
+Before publishing this release, confirm the release commit passes all jobs of [GitHub Actions CI](https://github.com/aabb00dd/enterprise-ai-knowledge-platform/actions/workflows/ci.yml), including:
+- Python unit and evaluation tests, frontend unit tests and TypeScript production build.
+- Docker Compose startup, API/OIDC readiness, live integration tests and Playwright workflows.
+- Secret scanning and Python/Node dependency audits.
 
-For this release-preparation change, all four frontend unit tests passed and the frontend TypeScript/production build succeeded. Python tests, Ruff, and live integration checks were not run in this checkout because `uv`, pytest, and Ruff are unavailable. The current pull-request Actions run requires action and has no jobs; run the full CI workflow successfully before publishing.
+The release tag must point to the exact verified commit on `main`, not to an unmerged PR branch.
 
 ## Known limitations
 
-- Evaluation results use small synthetic/public datasets and do not demonstrate generalization to real operational corpora. Domain review is required for high-consequence use.
-- Local CPU generation can be slow and fall back to extractive responses; published quality results apply only to the documented datasets and models.
-- The PDF parser is bounded but shares the worker filesystem identity. Arbitrary external uploads require further worker isolation and an approved malware-analysis service.
-- The optional Docling and development profiles include an upstream Pillow advisory with no patched version; the default deployment excludes Pillow.
-- Docker Compose is for local/demo use. Production identity, transport security, service isolation, secrets, and backup operations remain the deployer's responsibility.
+- Retrieval and answer-quality results are based on small synthetic/public test datasets; they do not prove generalization to real industrial data. Human review is required for high-consequence use.
+- CPU LLM generation may be slow or fall back to extractive answers; grounded answer correctness and genuine generation coverage have documented limitations.
+- The PDF parsing worker shares its filesystem identity with other worker operations. Accepting arbitrary untrusted uploads requires stronger isolation and approved malware analysis.
+- Optional Docling/development profiles have a documented upstream Pillow advisory; default-profile exclusions must not be interpreted as a complete platform security guarantee.
+- Docker Compose is a demo/local setup, not a fully hardened production deployment. Production operators must establish identity, TLS, isolation, secret management, backups and recovery policies.
 
-See [README.md](README.md), [security and publication review](docs/security.md), [runtime verification](docs/verification.md), [operations](docs/operations.md), and [ingestion](docs/ingestion.md) for scope and details.
+## Documentation
+
+See [README](README.md), [evaluation](docs/evaluation.md), [runtime verification](docs/verification.md), [security](docs/security.md), and [operations](docs/operations.md). 
