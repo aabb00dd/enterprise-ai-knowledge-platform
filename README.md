@@ -107,7 +107,7 @@ Docker Compose is provided for local and demonstration use; this repository does
 - PDF parsing runs in a bounded subprocess but shares the worker's filesystem identity. Deployments accepting arbitrary external uploads need additional worker isolation and an organization-approved malware analysis service.
 - The optional Docling and development profiles include an upstream Pillow advisory with no patched version; the default deployment excludes Pillow. See the [advisory scope](docs/ingestion.md#pillow-advisory-scope).
 
-See [release notes](RELEASE_NOTES.md) for the proposed version and release verification checklist.
+See [release notes](RELEASE_NOTES.md) for the published release, source version-alignment history, and verification checklist.
 
 ## Attribution
 

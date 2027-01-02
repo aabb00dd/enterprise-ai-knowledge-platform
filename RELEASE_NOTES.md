@@ -1,10 +1,12 @@
 # Release notes
 
-## Recommended version
+## Published release: v0.2.0
 
-Recommend **0.2.0** as the next minor pre-1.0 release. The project currently declares version `0.1.0` in `pyproject.toml`; this recommendation does not itself change the package version or announce a published release.
+[v0.2.0](https://github.com/aabb00dd/enterprise-ai-knowledge-platform/releases/tag/v0.2.0) is the published minor pre-1.0 release.
 
-## Changes in this release preparation
+Despite the release description stating that version declarations and lockfiles were synchronized, the original tagged source still contains 0.1.0 in the backend and frontend package metadata and lockfiles. This follow-up aligns the Python package, frontend package, both lockfiles, and OpenAPI version on main to 0.2.0. Dependency versions and application routes are unchanged. The existing tag is preserved and no new release is created.
+
+## Changes in the original release preparation
 
 - Standardized the README sections and added direct testing, deployment-scope, and known-limitations guidance while retaining its measured results and architecture information.
 - Added the 2026 `aabb00dd` copyright notice to the AGPL license file without changing the AGPL terms or removing third-party attribution.
@@ -36,7 +38,7 @@ npm --prefix frontend run e2e
 docker compose down --volumes
 ```
 
-For this release-preparation change, all four frontend unit tests passed and the frontend TypeScript/production build succeeded. Python tests, Ruff, and live integration checks were not run in this checkout because `uv`, pytest, and Ruff are unavailable. The current pull-request Actions run requires action and has no jobs; run the full CI workflow successfully before publishing.
+For this release-preparation change, all four frontend unit tests passed and the frontend TypeScript/production build succeeded. Python tests, Ruff, and live integration checks were not run in this checkout because `uv`, pytest, and Ruff are unavailable. Subsequent [main-branch CI](https://github.com/aabb00dd/enterprise-ai-knowledge-platform/actions/runs/53002106787) passed before the version-alignment change. Verify the alignment through its own pull-request checks.
 
 ## Known limitations
 
